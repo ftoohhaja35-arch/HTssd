@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="بوابة شركة HTS للدعم التقني وأنظمة التشغيل وإدارة المشاريع الإنسانية والمنظمات الدولية."
+    />
+    <meta name="theme-color" content="#102924" />
+    <title>شركة HTS | الدعم التقني والمشاريع الإنسانية</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102924'/%3E%3Cpath d='M16 16h8v12h16V16h8v32h-8V36H24v12h-8z' fill='%23f3efe6'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body data-mode="setup">
+    <a class="skip" href="#main">تخطي إلى المحتوى</a>
+
+    <header class="site-header">
+      <a class="brand" href="#overview">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="36" height="36">
+            <rect width="64" height="64" rx="14" fill="currentColor" />
+            <path d="M16 16h8v12h16V16h8v32h-8V36H24v12h-8z" fill="#102924" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>شركة HTS</strong>
+          <small>الدعم التقني والمشاريع الإنسانية</small>
+        </span>
+      </a>
+      <div class="session" id="session-bar"></div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="overview">
+        <div class="hero-copy">
+          <p class="kicker">شركة HTS</p>
+          <h1>دعم تقني واضح، ومتابعة أدق للمشاريع الإنسانية</h1>
+          <p class="lede">
+            نجمع تشغيل أنظمة لينكس وويندوز وأودو والشبكات مع إدارة المشاريع الإنسانية
+            للمنظمات الدولية في مساحة عمل واحدة.
+          </p>
+        </div>
+        <ul class="services">
+          <li>
+            <span>٠١</span>
+            <h2>أنظمة التشغيل</h2>
+            <p>لينكس وويندوز: التثبيت، التحديثات، الأعطال، وصلاحيات المستخدمين.</p>
+          </li>
+          <li>
+            <span>٠٢</span>
+            <h2>أودو والشبكات</h2>
+            <p>تشغيل منصة أودو، وربط المكاتب، واستقرار الاتصال الداخلي.</p>
+          </li>
+          <li>
+            <span>٠٣</span>
+            <h2>المشاريع الإنسانية</h2>
+            <p>متابعة الجهات المانحة والمنظمات الدولية، وحالة التنفيذ، ونسبة التقدم.</p>
+          </li>
+        </ul>
+      </section>
+
+      <div class="banner" id="setup-banner" role="status">
+        <strong>إعداد Supabase مطلوب قبل الحفظ الفعلي</strong>
+        <p>
+          الموقع يعمل الآن بوضع المعاينة. ضع عنوان المشروع والمفتاح القابل للنشر في
+          <code>config.js</code>، ثم نفّذ <code>supabase/schema.sql</code> من محرر SQL.
+          لا تستخدم المفتاح السري.
+        </p>
+      </div>
+
+      <section class="workspace" id="workspace" aria-labelledby="workspace-title">
+        <div class="workspace-head">
+          <div>
+            <h2 id="workspace-title">مساحة العمل</h2>
+            <p id="workspace-note">
+              بعد تسجيل الدخول تُحفظ السجلات في Supabase، ويرى كل حساب بياناته فقط.
+            </p>
+          </div>
+          <dl class="counts">
+            <div>
+              <dt>التذاكر</dt>
+              <dd id="count-tickets">—</dd>
+            </div>
+            <div>
+              <dt>المشاريع</dt>
+              <dd id="count-projects">—</dd>
+            </div>
+            <div>
+              <dt>الملفات</dt>
+              <dd id="count-files">—</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="workspace-shell">
+          <div class="tablist" role="tablist" aria-label="أقسام مساحة العمل">
+            <button type="button" class="tab" id="tab-support" role="tab" aria-selected="true" aria-controls="panel-support" data-tab="support">
+              الدعم التقني وأنظمة التشغيل
+            </button>
+            <button type="button" class="tab" id="tab-projects" role="tab" aria-selected="false" aria-controls="panel-projects" data-tab="projects" tabindex="-1">
+              إدارة المشاريع الإنسانية والمنظمات
+            </button>
+            <button type="button" class="tab" id="tab-files" role="tab" aria-selected="false" aria-controls="panel-files" data-tab="files" tabindex="-1">
+              تخزين البيانات والملفات
+            </button>
+          </div>
+
+          <div class="panels">
+            <section class="panel" id="panel-support" role="tabpanel" aria-labelledby="tab-support" data-panel="support">
+              <header class="panel-head">
+                <h3>تذاكر الدعم</h3>
+                <p>أنشئ تذكرة، ثم صفِّها حسب الحالة والأولوية.</p>
+              </header>
+              <p class="lock-note" data-lock-note hidden></p>
+              <form id="ticket-form" class="card form-grid">
+                <label class="span-2">
+                  عنوان التذكرة
+                  <input id="ticket-title" name="title" type="text" maxlength="200" required autocomplete="off" />
+                </label>
+                <label>
+                  النظام
+                  <select id="ticket-system" name="system" required>
+                    <option value="linux">لينكس</option>
+                    <option value="windows">ويندوز</option>
+                    <option value="odoo">أودو</option>
+                    <option value="network">الشبكات</option>
+                    <option value="other">أخرى</option>
+                  </select>
+                </label>
+                <label>
+                  الأولوية
+                  <select id="ticket-priority" name="priority" required>
+                    <option value="low">منخفضة</option>
+                    <option value="medium" selected>متوسطة</option>
+                    <option value="high">عالية</option>
+                    <option value="urgent">عاجلة</option>
+                  </select>
+                </label>
+                <label class="span-2">
+                  الوصف
+                  <textarea id="ticket-description" name="description" rows="3" maxlength="4000" required></textarea>
+                </label>
+                <div class="form-actions span-2">
+                  <button type="submit" class="btn btn-primary">إضافة تذكرة</button>
+                </div>
+              </form>
+              <div class="filters">
+                <label>
+                  الحالة
+                  <select id="ticket-status-filter">
+                    <option value="">كل الحالات</option>
+                    <option value="open">مفتوحة</option>
+                    <option value="in_progress">قيد المعالجة</option>
+                    <option value="waiting">بانتظار</option>
+                    <option value="resolved">تم الحل</option>
+                    <option value="closed">مغلقة</option>
+                  </select>
+                </label>
+                <label>
+                  الأولوية
+                  <select id="ticket-priority-filter">
+                    <option value="">كل الأولويات</option>
+                    <option value="low">منخفضة</option>
+                    <option value="medium">متوسطة</option>
+                    <option value="high">عالية</option>
+                    <option value="urgent">عاجلة</option>
+                  </select>
+                </label>
+              </div>
+              <div id="ticket-list" class="list" aria-live="polite"></div>
+            </section>
+
+            <section class="panel" id="panel-projects" role="tabpanel" aria-labelledby="tab-projects" data-panel="projects" hidden>
+              <header class="panel-head">
+                <h3>المشاريع والمنظمات</h3>
+                <p>اسم المشروع، المنظمة أو الجهة المانحة، الحالة، التقدم، والملاحظات.</p>
+              </header>
+              <p class="lock-note" data-lock-note hidden></p>
+              <form id="project-form" class="card form-grid">
+                <label class="span-2">
+                  اسم المشروع
+                  <input id="project-name" name="name" type="text" maxlength="200" required autocomplete="off" />
+                </label>
+                <label>
+                  المنظمة / الجهة المانحة
+                  <input id="project-organization" name="organization" type="text" maxlength="200" required autocomplete="organization" />
+                </label>
+                <label>
+                  الحالة
+                  <select id="project-status" name="status" required>
+                    <option value="planning">تخطيط</option>
+                    <option value="active">نشط</option>
+                    <option value="paused">متوقف</option>
+                    <option value="completed">مكتمل</option>
+                  </select>
+                </label>
+                <label>
+                  نسبة التقدم
+                  <span class="range-line">
+                    <input id="project-progress" name="progress" type="range" min="0" max="100" value="0" />
+                    <output id="project-progress-out" for="project-progress">0</output>
+                    <span>%</span>
+                  </span>
+                </label>
+                <label class="span-2">
+                  ملاحظات
+                  <textarea id="project-notes" name="notes" rows="3" maxlength="4000"></textarea>
+                </label>
+                <div class="form-actions span-2">
+                  <button type="submit" class="btn btn-primary">إضافة مشروع</button>
+                </div>
+              </form>
+              <div class="filters">
+                <label>
+                  الحالة
+                  <select id="project-status-filter">
+                    <option value="">كل الحالات</option>
+                    <option value="planning">تخطيط</option>
+                    <option value="active">نشط</option>
+                    <option value="paused">متوقف</option>
+                    <option value="completed">مكتمل</option>
+                  </select>
+                </label>
+              </div>
+              <div id="project-list" class="list" aria-live="polite"></div>
+            </section>
+
+            <section class="panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" data-panel="files" hidden>
+              <header class="panel-head">
+                <h3>الملفات</h3>
+                <p>تُرفع الملفات إلى الحاوية الخاصة <code>hts-files</code> بحد ٥٠ م.ب للملف.</p>
+              </header>
+              <p class="lock-note" data-lock-note hidden></p>
+              <form id="file-form" class="card form-grid">
+                <label>
+                  الملف
+                  <span class="file-picker">
+                    <input id="file-input" name="file" type="file" required />
+                    <span id="file-label">اختيار ملف</span>
+                  </span>
+                </label>
+                <label>
+                  ملاحظة
+                  <input id="file-notes" name="notes" type="text" maxlength="2000" autocomplete="off" />
+                </label>
+                <div class="form-actions span-2">
+                  <button type="submit" class="btn btn-primary">رفع الملف</button>
+                </div>
+              </form>
+              <div id="file-list" class="list" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>شركة HTS — بوابة الدعم التقني ومتابعة المشاريع الإنسانية والمنظمات الدولية.</p>
+    </footer>
+
+    <dialog id="auth-dialog" aria-labelledby="auth-title">
+      <div class="dialog-card">
+        <header class="dialog-head">
+          <h2 id="auth-title">دخول النظام</h2>
+          <button type="button" class="icon-btn" id="auth-close" aria-label="إغلاق">×</button>
+        </header>
+        <div id="auth-setup" hidden>
+          <p>
+            الدخول غير متاح حتى تُضاف بيانات Supabase في <code>config.js</code>.
+            بعد ذلك يمكن إنشاء الحساب أو تسجيل الدخول بالبريد وكلمة المرور.
+          </p>
+          <button type="button" class="btn btn-primary" id="auth-setup-close">حسنًا</button>
+        </div>
+        <form id="auth-form">
+          <p id="auth-help">أدخل البريد وكلمة المرور للدخول إلى مساحة العمل.</p>
+          <p id="auth-error" class="form-error" hidden></p>
+          <label>
+            البريد الإلكتروني
+            <input id="auth-email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>
+            كلمة المرور
+            <input id="auth-password" name="password" type="password" minlength="6" autocomplete="current-password" required />
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="auth-submit">دخول</button>
+            <button type="button" class="btn btn-ghost" id="auth-switch">إنشاء حساب</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
