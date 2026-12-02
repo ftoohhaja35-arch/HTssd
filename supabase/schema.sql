@@ -211,8 +211,6 @@ insert into storage.buckets (id, name, public, file_size_limit)
 values ('hts-files', 'hts-files', false, 52428800)
 on conflict (id) do nothing;
 
-alter table storage.objects enable row level security;
-
 drop policy if exists hts_files_select on storage.objects;
 create policy hts_files_select
   on storage.objects
@@ -220,7 +218,7 @@ create policy hts_files_select
   to authenticated
   using (
     bucket_id = 'hts-files'
-    and owner_id = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
 
 drop policy if exists hts_files_insert on storage.objects;
@@ -240,7 +238,7 @@ create policy hts_files_update
   to authenticated
   using (
     bucket_id = 'hts-files'
-    and owner_id = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
   )
   with check (
     bucket_id = 'hts-files'
@@ -254,8 +252,5 @@ create policy hts_files_delete
   to authenticated
   using (
     bucket_id = 'hts-files'
-    and owner_id = (select auth.uid()::text)
+    and (storage.foldername(name))[1] = (select auth.uid()::text)
   );
-
-create index if not exists hts_objects_bucket_owner_idx
-  on storage.objects (bucket_id, owner_id);
