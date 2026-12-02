@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-scene="globe">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,101 +7,246 @@
       name="description"
       content="بوابة شركة HTS للدعم التقني وأنظمة التشغيل وإدارة المشاريع الإنسانية والمنظمات الدولية."
     />
-    <meta name="theme-color" content="#102924" />
+    <meta name="theme-color" content="#02060c" />
     <title>شركة HTS | الدعم التقني والمشاريع الإنسانية</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102924'/%3E%3Cpath d='M16 16h8v12h16V16h8v32h-8V36H24v12h-8z' fill='%23f3efe6'/%3E%3C/svg%3E" />
+    <script>
+      try {
+        var allowed = { ar: 1, en: 1, fr: 1, es: 1, de: 1, tr: 1, zh: 1, sw: 1, ru: 1, pt: 1 };
+        var lang = localStorage.getItem("hts-lang") || "ar";
+        if (!allowed[lang]) lang = "ar";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        var scene = localStorage.getItem("hts-scene") || "globe";
+        if (!/^(globe|cosmic|aurora|nebula|clean)$/.test(scene)) scene = "globe";
+        document.documentElement.dataset.scene = scene;
+      } catch (error) {
+        /* storage unavailable */
+      }
+    </script>
+    <link rel="icon" type="image/svg+xml" href="assets/hts-logo.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&family=Noto+Sans:wght@400;600;700&family=Noto+Sans+SC:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="styles.css" />
   </head>
-  <body data-mode="setup">
-    <a class="skip" href="#main">تخطي إلى المحتوى</a>
+  <body>
+    <canvas id="scene-canvas" aria-hidden="true"></canvas>
+    <a class="skip" href="#main" data-i18n="skip">تخطي إلى المحتوى</a>
 
     <header class="site-header">
       <a class="brand" href="#overview">
         <span class="mark" aria-hidden="true">
-          <svg viewBox="0 0 64 64" width="36" height="36">
-            <rect width="64" height="64" rx="14" fill="currentColor" />
-            <path d="M16 16h8v12h16V16h8v32h-8V36H24v12h-8z" fill="#102924" />
+          <svg viewBox="0 0 64 64" width="40" height="40">
+            <path d="M32 3.2 55.2 16.2v23.6L32 60.8 8.8 39.8V16.2L32 3.2z" fill="#0c1728" stroke="#e4c56a" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M32 9.2 49.6 19v18.2L32 54.2 14.4 37.2V19L32 9.2z" fill="none" stroke="#1a6d78" stroke-width="1.15" stroke-linejoin="round"/>
+            <path d="M32 18.2 44.2 39.4H19.8L32 18.2z" fill="none" stroke="#2fbe90" stroke-width="1.5" stroke-linejoin="round"/>
+            <path d="M32 21.7v7.1M41.1 37.1l-5.3-2.6M22.9 37.1l5.3-2.6" fill="none" stroke="#b7f3e2" stroke-width="1.25" stroke-linecap="round"/>
+            <circle cx="32" cy="18.2" r="2.9" fill="#67e8f9"/>
+            <circle cx="44.2" cy="39.4" r="2.9" fill="#67e8f9"/>
+            <circle cx="19.8" cy="39.4" r="2.9" fill="#34d399"/>
+            <circle cx="32" cy="30.7" r="5.1" fill="#0c1728" stroke="#e4c56a" stroke-width="1.55"/>
+            <circle cx="32" cy="30.7" r="2.15" fill="#f3d48a"/>
+            <path d="M23.4 45.4c2.7 2.5 5.6 3.7 8.6 3.7s5.9-1.2 8.6-3.7" fill="none" stroke="#e4c56a" stroke-width="1.45" stroke-linecap="round"/>
           </svg>
         </span>
         <span class="brand-text">
-          <strong>شركة HTS</strong>
-          <small>الدعم التقني والمشاريع الإنسانية</small>
+          <strong data-i18n="brand.name">شركة HTS</strong>
+          <small data-i18n="brand.tagline">الدعم التقني والمشاريع الإنسانية</small>
         </span>
       </a>
-      <div class="session" id="session-bar"></div>
+      <div class="header-tools">
+        <label class="scene-switch">
+          <span class="visually-hidden" data-i18n="scene.label">الخلفية</span>
+          <select id="scene-select" data-i18n-aria="scene.label" aria-label="الخلفية">
+            <option value="globe" data-i18n="scene.globe">الكرة السيبرانية</option>
+            <option value="cosmic" data-i18n="scene.cosmic">الفضاء التقني</option>
+            <option value="aurora" data-i18n="scene.aurora">الشفق القطبي</option>
+            <option value="nebula" data-i18n="scene.nebula">السديم الملكي</option>
+            <option value="clean" data-i18n="scene.clean">الوضع الصافي</option>
+          </select>
+        </label>
+        <div class="lang-switch" role="group" data-i18n-aria="lang.switch" aria-label="اللغة">
+          <button type="button" data-set-lang="ar" aria-pressed="true">العربية</button>
+          <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <label class="lang-more">
+          <span class="visually-hidden" data-i18n="lang.more">لغات أخرى</span>
+          <select id="lang-more" data-i18n-aria="lang.more" aria-label="لغات أخرى">
+            <option value="" data-i18n="lang.more">لغات أخرى</option>
+            <option value="fr">Français</option>
+            <option value="es">Español</option>
+            <option value="de">Deutsch</option>
+            <option value="tr">Türkçe</option>
+            <option value="zh">中文</option>
+            <option value="sw">Kiswahili</option>
+            <option value="ru">Русский</option>
+            <option value="pt">Português</option>
+          </select>
+        </label>
+        <div class="session" id="session-bar"></div>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero" id="overview">
         <div class="hero-copy">
-          <p class="kicker">شركة HTS</p>
-          <h1>دعم تقني واضح، ومتابعة أدق للمشاريع الإنسانية</h1>
-          <p class="lede">
+          <div class="hero-brand">
+            <span class="hero-logo" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="58" height="58">
+                <path d="M32 3.2 55.2 16.2v23.6L32 60.8 8.8 39.8V16.2L32 3.2z" fill="#0c1728" stroke="#e4c56a" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M32 9.2 49.6 19v18.2L32 54.2 14.4 37.2V19L32 9.2z" fill="none" stroke="#1a6d78" stroke-width="1.15" stroke-linejoin="round"/>
+                <path d="M32 18.2 44.2 39.4H19.8L32 18.2z" fill="none" stroke="#2fbe90" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M32 21.7v7.1M41.1 37.1l-5.3-2.6M22.9 37.1l5.3-2.6" fill="none" stroke="#b7f3e2" stroke-width="1.25" stroke-linecap="round"/>
+                <circle cx="32" cy="18.2" r="2.9" fill="#67e8f9"/>
+                <circle cx="44.2" cy="39.4" r="2.9" fill="#67e8f9"/>
+                <circle cx="19.8" cy="39.4" r="2.9" fill="#34d399"/>
+                <circle cx="32" cy="30.7" r="5.1" fill="#0c1728" stroke="#e4c56a" stroke-width="1.55"/>
+                <circle cx="32" cy="30.7" r="2.15" fill="#f3d48a"/>
+                <path d="M23.4 45.4c2.7 2.5 5.6 3.7 8.6 3.7s5.9-1.2 8.6-3.7" fill="none" stroke="#e4c56a" stroke-width="1.45" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <p class="kicker" data-i18n="brand.name">شركة HTS</p>
+          </div>
+          <h1 data-i18n="hero.title">دعم تقني واضح، ومتابعة أدق للمشاريع الإنسانية</h1>
+          <p class="lede" data-i18n="hero.lede">
             نجمع تشغيل أنظمة لينكس وويندوز وأودو والشبكات مع إدارة المشاريع الإنسانية
             للمنظمات الدولية في مساحة عمل واحدة.
           </p>
         </div>
         <ul class="services">
           <li>
-            <span>٠١</span>
-            <h2>أنظمة التشغيل</h2>
-            <p>لينكس وويندوز: التثبيت، التحديثات، الأعطال، وصلاحيات المستخدمين.</p>
+            <span data-i18n="service.1.index">٠١</span>
+            <h2 data-i18n="service.1.title">أنظمة التشغيل</h2>
+            <p data-i18n="service.1.body">لينكس وويندوز: التثبيت، التحديثات، الأعطال، وصلاحيات المستخدمين.</p>
           </li>
           <li>
-            <span>٠٢</span>
-            <h2>أودو والشبكات</h2>
-            <p>تشغيل منصة أودو، وربط المكاتب، واستقرار الاتصال الداخلي.</p>
+            <span data-i18n="service.2.index">٠٢</span>
+            <h2 data-i18n="service.2.title">أودو والشبكات</h2>
+            <p data-i18n="service.2.body">تشغيل منصة أودو، وربط المكاتب، واستقرار الاتصال الداخلي.</p>
           </li>
           <li>
-            <span>٠٣</span>
-            <h2>المشاريع الإنسانية</h2>
-            <p>متابعة الجهات المانحة والمنظمات الدولية، وحالة التنفيذ، ونسبة التقدم.</p>
+            <span data-i18n="service.3.index">٠٣</span>
+            <h2 data-i18n="service.3.title">المشاريع الإنسانية</h2>
+            <p data-i18n="service.3.body">متابعة الجهات المانحة والمنظمات الدولية، وحالة التنفيذ، ونسبة التقدم.</p>
           </li>
         </ul>
       </section>
 
-      <div class="banner" id="setup-banner" role="status">
-        <strong>إعداد Supabase مطلوب قبل الحفظ الفعلي</strong>
+      <div class="banner" id="setup-banner" role="status" hidden>
+        <strong data-i18n="banner.setup.title">إعداد Supabase مطلوب قبل الحفظ الفعلي</strong>
         <p>
-          الموقع يعمل الآن بوضع المعاينة. ضع عنوان المشروع والمفتاح القابل للنشر في
-          <code>config.js</code>، ثم نفّذ <code>supabase/schema.sql</code> من محرر SQL.
-          لا تستخدم المفتاح السري.
+          <span data-i18n="banner.setup.before">الموقع يعمل الآن بوضع المعاينة. ضع عنوان المشروع والمفتاح القابل للنشر في</span>
+          <code>config.js</code>
+          <span data-i18n="banner.setup.middle">، ثم نفّذ</span>
+          <code>supabase/schema.sql</code>
+          <span data-i18n="banner.setup.after">من محرر SQL. لا تستخدم المفتاح السري.</span>
         </p>
       </div>
+
+      <section class="ops" id="insights" aria-labelledby="insights-title">
+        <div class="ops-head">
+          <p class="ops-kicker" data-i18n="ops.kicker">مركز العمليات</p>
+          <h2 id="insights-title" data-i18n="ops.title">لوحة القيادة التشغيلية</h2>
+          <p data-i18n="ops.subtitle">لوحات زجاجية تُحسب من تذاكرك ومشاريعك وملفاتك. الخانات الفارغة تعني أنه لا توجد سجلات بعد.</p>
+          <p id="ops-preview" class="ops-note" data-i18n="ops.preview" hidden>هذه الأرقام من معاينة محلية وليست سجلات Supabase.</p>
+        </div>
+        <div class="ops-grid">
+          <div class="ops-stack">
+            <article class="hud">
+              <h3 data-i18n="ops.threat">كشف الأولوية</h3>
+              <div id="ops-threat-body"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.risk">اتجاه المخاطر</h3>
+              <div id="ops-risk-body"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.events">الأحداث التشغيلية</h3>
+              <div id="ops-events-body"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.health">صحة الأنظمة</h3>
+              <div id="ops-health-body"></div>
+            </article>
+          </div>
+          <article class="hud hud-map">
+            <h3 data-i18n="ops.map">خريطة النشاط</h3>
+            <canvas id="ops-map" aria-hidden="true"></canvas>
+            <p id="ops-map-note" class="ops-note" data-i18n="ops.map.note">النقاط تمثيل رمزي للتذاكر المفتوحة، وليست مواقع جغرافية.</p>
+          </article>
+          <div class="ops-stack">
+            <article class="hud">
+              <h3 data-i18n="ops.posture">الوضع التشغيلي</h3>
+              <div id="kpi-readiness"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.incidents">البلاغات المفتوحة</h3>
+              <div id="ops-incidents-body"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.compliance">الالتزام التشغيلي</h3>
+              <p class="ops-note" data-i18n="ops.compliance.note">فحوصات داخلية من السجلات، وليست شهادات معيارية.</p>
+              <div id="ops-compliance-body"></div>
+            </article>
+            <article class="hud">
+              <h3 data-i18n="ops.traffic">حركة الأنظمة</h3>
+              <div id="ops-traffic-body"></div>
+            </article>
+          </div>
+        </div>
+        <p class="kpi-method" data-i18n="kpi.method"></p>
+      </section>
 
       <section class="workspace" id="workspace" aria-labelledby="workspace-title">
         <div class="workspace-head">
           <div>
-            <h2 id="workspace-title">مساحة العمل</h2>
-            <p id="workspace-note">
-              بعد تسجيل الدخول تُحفظ السجلات في Supabase، ويرى كل حساب بياناته فقط.
-            </p>
+            <h2 id="workspace-title" data-i18n="workspace.title">مساحة العمل</h2>
+            <p id="workspace-note">السجلات أدناه خاصة بحسابك بعد تسجيل الدخول.</p>
           </div>
           <dl class="counts">
             <div>
-              <dt>التذاكر</dt>
+              <dt data-i18n="count.tickets">التذاكر</dt>
               <dd id="count-tickets">—</dd>
             </div>
             <div>
-              <dt>المشاريع</dt>
+              <dt data-i18n="count.projects">المشاريع</dt>
               <dd id="count-projects">—</dd>
             </div>
             <div>
-              <dt>الملفات</dt>
+              <dt data-i18n="count.files">الملفات</dt>
               <dd id="count-files">—</dd>
             </div>
           </dl>
         </div>
 
+        <div class="smart-search card">
+          <label class="search-label" for="smart-search">
+            <span data-i18n="search.label">البحث الذكي</span>
+          </label>
+          <input
+            id="smart-search"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            data-i18n-placeholder="search.placeholder"
+            placeholder="ابحث في التذاكر والمشاريع والملفات…"
+          />
+          <p class="search-hint" data-i18n="search.hint">بحث عربي مُطبَّع مع تحمّل الأخطاء الإملائية في العربية واللاتينية عبر كل السجلات.</p>
+          <div id="search-summary" class="search-jumps" aria-live="polite"></div>
+        </div>
+
         <div class="workspace-shell">
-          <div class="tablist" role="tablist" aria-label="أقسام مساحة العمل">
-            <button type="button" class="tab" id="tab-support" role="tab" aria-selected="true" aria-controls="panel-support" data-tab="support">
+          <div class="tablist" role="tablist" data-i18n-aria="tabs.label" aria-label="أقسام مساحة العمل">
+            <button type="button" class="tab" id="tab-support" role="tab" aria-selected="true" aria-controls="panel-support" data-tab="support" data-i18n="tab.support">
               الدعم التقني وأنظمة التشغيل
             </button>
-            <button type="button" class="tab" id="tab-projects" role="tab" aria-selected="false" aria-controls="panel-projects" data-tab="projects" tabindex="-1">
+            <button type="button" class="tab" id="tab-projects" role="tab" aria-selected="false" aria-controls="panel-projects" data-tab="projects" tabindex="-1" data-i18n="tab.projects">
               إدارة المشاريع الإنسانية والمنظمات
             </button>
-            <button type="button" class="tab" id="tab-files" role="tab" aria-selected="false" aria-controls="panel-files" data-tab="files" tabindex="-1">
+            <button type="button" class="tab" id="tab-files" role="tab" aria-selected="false" aria-controls="panel-files" data-tab="files" tabindex="-1" data-i18n="tab.files">
               تخزين البيانات والملفات
             </button>
           </div>
@@ -109,62 +254,69 @@
           <div class="panels">
             <section class="panel" id="panel-support" role="tabpanel" aria-labelledby="tab-support" data-panel="support">
               <header class="panel-head">
-                <h3>تذاكر الدعم</h3>
-                <p>أنشئ تذكرة، ثم صفِّها حسب الحالة والأولوية.</p>
+                <h3 data-i18n="panel.support.title">تذاكر الدعم</h3>
+                <p data-i18n="panel.support.desc">أنشئ تذكرة، ثم صفِّها حسب الحالة والأولوية أو رتّبها بالأولوية الذكية.</p>
               </header>
               <p class="lock-note" data-lock-note hidden></p>
               <form id="ticket-form" class="card form-grid">
                 <label class="span-2">
-                  عنوان التذكرة
+                  <span data-i18n="form.ticketTitle">عنوان التذكرة</span>
                   <input id="ticket-title" name="title" type="text" maxlength="200" required autocomplete="off" />
                 </label>
                 <label>
-                  النظام
+                  <span data-i18n="form.system">النظام</span>
                   <select id="ticket-system" name="system" required>
-                    <option value="linux">لينكس</option>
-                    <option value="windows">ويندوز</option>
-                    <option value="odoo">أودو</option>
-                    <option value="network">الشبكات</option>
-                    <option value="other">أخرى</option>
+                    <option value="linux" data-i18n="system.linux">لينكس</option>
+                    <option value="windows" data-i18n="system.windows">ويندوز</option>
+                    <option value="odoo" data-i18n="system.odoo">أودو</option>
+                    <option value="network" data-i18n="system.network">الشبكات</option>
+                    <option value="other" data-i18n="system.other">أخرى</option>
                   </select>
                 </label>
                 <label>
-                  الأولوية
+                  <span data-i18n="form.priority">الأولوية</span>
                   <select id="ticket-priority" name="priority" required>
-                    <option value="low">منخفضة</option>
-                    <option value="medium" selected>متوسطة</option>
-                    <option value="high">عالية</option>
-                    <option value="urgent">عاجلة</option>
+                    <option value="low" data-i18n="priority.low">منخفضة</option>
+                    <option value="medium" data-i18n="priority.medium" selected>متوسطة</option>
+                    <option value="high" data-i18n="priority.high">عالية</option>
+                    <option value="urgent" data-i18n="priority.urgent">عاجلة</option>
                   </select>
                 </label>
                 <label class="span-2">
-                  الوصف
+                  <span data-i18n="form.description">الوصف</span>
                   <textarea id="ticket-description" name="description" rows="3" maxlength="4000" required></textarea>
                 </label>
                 <div class="form-actions span-2">
-                  <button type="submit" class="btn btn-primary">إضافة تذكرة</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="form.addTicket">إضافة تذكرة</button>
                 </div>
               </form>
               <div class="filters">
                 <label>
-                  الحالة
+                  <span data-i18n="filter.status">الحالة</span>
                   <select id="ticket-status-filter">
-                    <option value="">كل الحالات</option>
-                    <option value="open">مفتوحة</option>
-                    <option value="in_progress">قيد المعالجة</option>
-                    <option value="waiting">بانتظار</option>
-                    <option value="resolved">تم الحل</option>
-                    <option value="closed">مغلقة</option>
+                    <option value="" data-i18n="filter.allStatuses">كل الحالات</option>
+                    <option value="open" data-i18n="status.open">مفتوحة</option>
+                    <option value="in_progress" data-i18n="status.in_progress">قيد المعالجة</option>
+                    <option value="waiting" data-i18n="status.waiting">بانتظار</option>
+                    <option value="resolved" data-i18n="status.resolved">تم الحل</option>
+                    <option value="closed" data-i18n="status.closed">مغلقة</option>
                   </select>
                 </label>
                 <label>
-                  الأولوية
+                  <span data-i18n="filter.priority">الأولوية</span>
                   <select id="ticket-priority-filter">
-                    <option value="">كل الأولويات</option>
-                    <option value="low">منخفضة</option>
-                    <option value="medium">متوسطة</option>
-                    <option value="high">عالية</option>
-                    <option value="urgent">عاجلة</option>
+                    <option value="" data-i18n="filter.allPriorities">كل الأولويات</option>
+                    <option value="low" data-i18n="priority.low">منخفضة</option>
+                    <option value="medium" data-i18n="priority.medium">متوسطة</option>
+                    <option value="high" data-i18n="priority.high">عالية</option>
+                    <option value="urgent" data-i18n="priority.urgent">عاجلة</option>
+                  </select>
+                </label>
+                <label>
+                  <span data-i18n="filter.sort">الترتيب</span>
+                  <select id="ticket-sort">
+                    <option value="newest" data-i18n="sort.newest">الأحدث</option>
+                    <option value="smart" data-i18n="sort.smart">الترتيب الذكي (AI Priority)</option>
                   </select>
                 </label>
               </div>
@@ -173,53 +325,67 @@
 
             <section class="panel" id="panel-projects" role="tabpanel" aria-labelledby="tab-projects" data-panel="projects" hidden>
               <header class="panel-head">
-                <h3>المشاريع والمنظمات</h3>
-                <p>اسم المشروع، المنظمة أو الجهة المانحة، الحالة، التقدم، والملاحظات.</p>
+                <h3 data-i18n="panel.projects.title">المشاريع والمنظمات</h3>
+                <p data-i18n="panel.projects.desc">اسم المشروع، المنظمة أو الجهة المانحة، الحالة، التقدم، والملاحظات.</p>
               </header>
               <p class="lock-note" data-lock-note hidden></p>
               <form id="project-form" class="card form-grid">
                 <label class="span-2">
-                  اسم المشروع
+                  <span data-i18n="form.projectName">اسم المشروع</span>
                   <input id="project-name" name="name" type="text" maxlength="200" required autocomplete="off" />
                 </label>
                 <label>
-                  المنظمة / الجهة المانحة
+                  <span data-i18n="form.organization">المنظمة / الجهة المانحة</span>
                   <input id="project-organization" name="organization" type="text" maxlength="200" required autocomplete="organization" />
                 </label>
                 <label>
-                  الحالة
+                  <span data-i18n="form.status">الحالة</span>
                   <select id="project-status" name="status" required>
-                    <option value="planning">تخطيط</option>
-                    <option value="active">نشط</option>
-                    <option value="paused">متوقف</option>
-                    <option value="completed">مكتمل</option>
+                    <option value="planning" data-i18n="projectStatus.planning">تخطيط</option>
+                    <option value="active" data-i18n="projectStatus.active">نشط</option>
+                    <option value="paused" data-i18n="projectStatus.paused">متوقف</option>
+                    <option value="completed" data-i18n="projectStatus.completed">مكتمل</option>
                   </select>
                 </label>
                 <label>
-                  نسبة التقدم
+                  <span data-i18n="form.progress">نسبة التقدم</span>
                   <span class="range-line">
                     <input id="project-progress" name="progress" type="range" min="0" max="100" value="0" />
                     <output id="project-progress-out" for="project-progress">0</output>
                     <span>%</span>
                   </span>
                 </label>
+                <label>
+                  <span class="field-label">
+                    <span data-i18n="form.budget">الميزانية</span>
+                    <span class="optional" data-i18n="form.optional">اختياري</span>
+                  </span>
+                  <input id="project-budget" name="budget" type="text" inputmode="decimal" maxlength="20" autocomplete="off" />
+                </label>
+                <label>
+                  <span class="field-label">
+                    <span data-i18n="form.beneficiaries">عدد المستفيدين</span>
+                    <span class="optional" data-i18n="form.optional">اختياري</span>
+                  </span>
+                  <input id="project-beneficiaries" name="beneficiaries" type="text" inputmode="numeric" maxlength="12" autocomplete="off" />
+                </label>
                 <label class="span-2">
-                  ملاحظات
+                  <span data-i18n="form.notes">ملاحظات</span>
                   <textarea id="project-notes" name="notes" rows="3" maxlength="4000"></textarea>
                 </label>
                 <div class="form-actions span-2">
-                  <button type="submit" class="btn btn-primary">إضافة مشروع</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="form.addProject">إضافة مشروع</button>
                 </div>
               </form>
               <div class="filters">
                 <label>
-                  الحالة
+                  <span data-i18n="filter.status">الحالة</span>
                   <select id="project-status-filter">
-                    <option value="">كل الحالات</option>
-                    <option value="planning">تخطيط</option>
-                    <option value="active">نشط</option>
-                    <option value="paused">متوقف</option>
-                    <option value="completed">مكتمل</option>
+                    <option value="" data-i18n="filter.allStatuses">كل الحالات</option>
+                    <option value="planning" data-i18n="projectStatus.planning">تخطيط</option>
+                    <option value="active" data-i18n="projectStatus.active">نشط</option>
+                    <option value="paused" data-i18n="projectStatus.paused">متوقف</option>
+                    <option value="completed" data-i18n="projectStatus.completed">مكتمل</option>
                   </select>
                 </label>
               </div>
@@ -228,24 +394,24 @@
 
             <section class="panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" data-panel="files" hidden>
               <header class="panel-head">
-                <h3>الملفات</h3>
-                <p>تُرفع الملفات إلى الحاوية الخاصة <code>hts-files</code> بحد ٥٠ م.ب للملف.</p>
+                <h3 data-i18n="panel.files.title">الملفات</h3>
+                <p data-i18n="panel.files.desc">تُرفع الملفات إلى الحاوية الخاصة hts-files بحد ٥٠ م.ب للملف.</p>
               </header>
               <p class="lock-note" data-lock-note hidden></p>
               <form id="file-form" class="card form-grid">
                 <label>
-                  الملف
+                  <span data-i18n="form.file">الملف</span>
                   <span class="file-picker">
                     <input id="file-input" name="file" type="file" required />
                     <span id="file-label">اختيار ملف</span>
                   </span>
                 </label>
                 <label>
-                  ملاحظة
+                  <span data-i18n="form.fileNote">ملاحظة</span>
                   <input id="file-notes" name="notes" type="text" maxlength="2000" autocomplete="off" />
                 </label>
                 <div class="form-actions span-2">
-                  <button type="submit" class="btn btn-primary">رفع الملف</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="form.upload">رفع الملف</button>
                 </div>
               </form>
               <div id="file-list" class="list" aria-live="polite"></div>
@@ -256,31 +422,51 @@
     </main>
 
     <footer class="site-footer">
-      <p>شركة HTS — بوابة الدعم التقني ومتابعة المشاريع الإنسانية والمنظمات الدولية.</p>
+      <p data-i18n="footer.blurb">شركة HTS — بوابة الدعم التقني ومتابعة المشاريع الإنسانية والمنظمات الدولية.</p>
+      <p class="footer-contact">
+        <span data-i18n="footer.contact">للتواصل</span>
+        <a href="mailto:info@htssd.dpdns.org" dir="ltr">info@htssd.dpdns.org</a>
+      </p>
     </footer>
 
     <dialog id="auth-dialog" aria-labelledby="auth-title">
       <div class="dialog-card">
         <header class="dialog-head">
-          <h2 id="auth-title">دخول النظام</h2>
-          <button type="button" class="icon-btn" id="auth-close" aria-label="إغلاق">×</button>
+          <div class="dialog-brand">
+            <span class="dialog-logo" aria-hidden="true">
+              <svg viewBox="0 0 64 64" width="44" height="44">
+                <path d="M32 3.2 55.2 16.2v23.6L32 60.8 8.8 39.8V16.2L32 3.2z" fill="#0c1728" stroke="#e4c56a" stroke-width="2.5" stroke-linejoin="round"/>
+                <path d="M32 9.2 49.6 19v18.2L32 54.2 14.4 37.2V19L32 9.2z" fill="none" stroke="#1a6d78" stroke-width="1.15" stroke-linejoin="round"/>
+                <path d="M32 18.2 44.2 39.4H19.8L32 18.2z" fill="none" stroke="#2fbe90" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M32 21.7v7.1M41.1 37.1l-5.3-2.6M22.9 37.1l5.3-2.6" fill="none" stroke="#b7f3e2" stroke-width="1.25" stroke-linecap="round"/>
+                <circle cx="32" cy="18.2" r="2.9" fill="#67e8f9"/>
+                <circle cx="44.2" cy="39.4" r="2.9" fill="#67e8f9"/>
+                <circle cx="19.8" cy="39.4" r="2.9" fill="#34d399"/>
+                <circle cx="32" cy="30.7" r="5.1" fill="#0c1728" stroke="#e4c56a" stroke-width="1.55"/>
+                <circle cx="32" cy="30.7" r="2.15" fill="#f3d48a"/>
+                <path d="M23.4 45.4c2.7 2.5 5.6 3.7 8.6 3.7s5.9-1.2 8.6-3.7" fill="none" stroke="#e4c56a" stroke-width="1.45" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <h2 id="auth-title">دخول النظام</h2>
+          </div>
+          <button type="button" class="icon-btn" id="auth-close" data-i18n-aria="auth.close" aria-label="إغلاق">×</button>
         </header>
         <div id="auth-setup" hidden>
-          <p>
-            الدخول غير متاح حتى تُضاف بيانات Supabase في <code>config.js</code>.
+          <p data-i18n="auth.setup.body">
+            الدخول غير متاح حتى تُضاف بيانات Supabase في config.js.
             بعد ذلك يمكن إنشاء الحساب أو تسجيل الدخول بالبريد وكلمة المرور.
           </p>
-          <button type="button" class="btn btn-primary" id="auth-setup-close">حسنًا</button>
+          <button type="button" class="btn btn-primary" id="auth-setup-close" data-i18n="auth.setup.ok">حسنًا</button>
         </div>
         <form id="auth-form">
           <p id="auth-help">أدخل البريد وكلمة المرور للدخول إلى مساحة العمل.</p>
           <p id="auth-error" class="form-error" hidden></p>
           <label>
-            البريد الإلكتروني
+            <span data-i18n="auth.email">البريد الإلكتروني</span>
             <input id="auth-email" name="email" type="email" autocomplete="username" required />
           </label>
           <label>
-            كلمة المرور
+            <span data-i18n="auth.password">كلمة المرور</span>
             <input id="auth-password" name="password" type="password" minlength="6" autocomplete="current-password" required />
           </label>
           <div class="form-actions">

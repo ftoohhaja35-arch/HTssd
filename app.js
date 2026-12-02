@@ -1,37 +1,43 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config.js";
+import {
+  analyzeProject,
+  buildOpsModel,
+  encodeResourceTag,
+  expandTerms,
+  isSearchActive,
+  parseLooseNumber,
+  rankMatches,
+  scoreTicket,
+  sortTickets,
+  stripResourceTag,
+} from "./algorithms.js";
+import { getLang, initI18n, intlLocale, setLang, t } from "./i18n.js";
+import { mountOpsMap } from "./globe.js";
+import { initScenes } from "./scenes.js";
 
 const SUPABASE_CDN = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm";
 const FILE_LIMIT = 50 * 1024 * 1024;
 const BUCKET = "hts-files";
-
-const SYSTEMS = {
-  linux: "لينكس",
-  windows: "ويندوز",
-  odoo: "أودو",
-  network: "الشبكات",
-  other: "أخرى",
+const TICKET_STATUSES = ["open", "in_progress", "waiting", "resolved", "closed"];
+const PROJECT_STATUSES = ["planning", "active", "paused", "completed"];
+const STATUS_COLOR = {
+  open: "#5eead4",
+  in_progress: "#67e8f9",
+  waiting: "#e4c56a",
+  resolved: "#34d399",
+  closed: "#94a3b8",
 };
-
-const TICKET_STATUS = {
-  open: "مفتوحة",
-  in_progress: "قيد المعالجة",
-  waiting: "بانتظار",
-  resolved: "تم الحل",
-  closed: "مغلقة",
+const PRIORITY_COLOR = {
+  urgent: "#fb7185",
+  high: "#fbbf24",
+  medium: "#38bdf8",
+  low: "#94a3b8",
 };
-
-const PRIORITY = {
-  low: "منخفضة",
-  medium: "متوسطة",
-  high: "عالية",
-  urgent: "عاجلة",
-};
-
-const PROJECT_STATUS = {
-  planning: "تخطيط",
-  active: "نشط",
-  paused: "متوقف",
-  completed: "مكتمل",
+const READY_COLOR = {
+  ready: "#34d399",
+  steady: "#67e8f9",
+  watch: "#e4c56a",
+  critical: "#fb7185",
 };
 
 const SAMPLE_TICKETS = [
@@ -55,6 +61,26 @@ const SAMPLE_TICKETS = [
     created_at: "2026-11-21T10:30:00Z",
     preview: true,
   },
+  {
+    id: "preview-t3",
+    title: "انقطاع الشبكة في المكتب الميداني",
+    system: "network",
+    priority: "urgent",
+    status: "open",
+    description: "المكتب الميداني بلا اتصال منذ الصباح، وتعطّل إرسال التقارير.",
+    created_at: "2026-12-02T06:00:00Z",
+    preview: true,
+  },
+  {
+    id: "preview-t4",
+    title: "Field office VPN drop",
+    system: "network",
+    priority: "high",
+    status: "waiting",
+    description: "The field office cannot reach Odoo after the VPN dropped.",
+    created_at: "2026-11-28T07:00:00Z",
+    preview: true,
+  },
 ];
 
 const SAMPLE_PROJECTS = [
@@ -64,8 +90,9 @@ const SAMPLE_PROJECTS = [
     organization: "منظمة دولية شريكة",
     status: "active",
     progress: 65,
-    notes: "اكتمل توريد التجهيزات، والتدريب الميداني مستمر.",
+    notes: "اكتمل توريد التجهيزات، والتدريب الميداني مستمر.\nالميزانية: 180000\nالمستفيدون: 600",
     created_at: "2026-10-02T09:00:00Z",
+    updated_at: "2026-11-28T09:00:00Z",
     preview: true,
   },
   {
@@ -76,6 +103,18 @@ const SAMPLE_PROJECTS = [
     progress: 20,
     notes: "بانتظار اعتماد خطة النشر وجدول التدريب.",
     created_at: "2026-11-05T09:00:00Z",
+    updated_at: "2026-11-20T09:00:00Z",
+    preview: true,
+  },
+  {
+    id: "preview-p3",
+    name: "إمداد مياه للقرى",
+    organization: "منظمة إغاثة",
+    status: "active",
+    progress: 15,
+    notes: "الميزانية: 12000\nالمستفيدون: 4000\nالعمل متوقف بانتظار المضخات.",
+    created_at: "2026-06-01T09:00:00Z",
+    updated_at: "2026-07-15T09:00:00Z",
     preview: true,
   },
 ];
@@ -98,6 +137,8 @@ const SAMPLE_FILES = [
     preview: true,
   },
 ];
+
+let opsMap = null;
 
 const state = {
   configState: "missing",
@@ -136,10 +177,17 @@ function mode() {
 }
 
 function init() {
+  initI18n();
+  applyChrome();
+  initScenes();
+  opsMap = mountOpsMap($("ops-map"));
   state.configState = readConfig();
   bindShell();
   renderSession();
   renderMode();
+  renderAuthMode();
+  refreshFileLabel();
+  $("project-progress-out").textContent = formatNumber($("project-progress").value);
   if (state.configState !== "ready") {
     state.tickets = SAMPLE_TICKETS.map((row) => ({ ...row }));
     state.projects = SAMPLE_PROJECTS.map((row) => ({ ...row }));
@@ -153,6 +201,12 @@ function init() {
 function bindShell() {
   document.querySelectorAll("[data-tab]").forEach((button) => {
     button.addEventListener("click", () => selectTab(button.dataset.tab));
+  });
+  document.querySelectorAll("[data-set-lang]").forEach((button) => {
+    button.addEventListener("click", () => changeLang(button.dataset.setLang));
+  });
+  $("lang-more").addEventListener("change", () => {
+    if ($("lang-more").value) changeLang($("lang-more").value);
   });
 
   $("ticket-form").addEventListener("submit", (event) => {
@@ -169,13 +223,17 @@ function bindShell() {
   });
   $("ticket-status-filter").addEventListener("change", () => void refreshTickets());
   $("ticket-priority-filter").addEventListener("change", () => void refreshTickets());
+  $("ticket-sort").addEventListener("change", () => renderTickets());
   $("project-status-filter").addEventListener("change", () => void refreshProjects());
   $("project-progress").addEventListener("input", () => {
-    $("project-progress-out").textContent = $("project-progress").value;
+    $("project-progress-out").textContent = formatNumber($("project-progress").value);
   });
-  $("file-input").addEventListener("change", () => {
-    const file = $("file-input").files && $("file-input").files[0];
-    $("file-label").textContent = file ? file.name : "اختيار ملف";
+  $("file-input").addEventListener("change", refreshFileLabel);
+  $("smart-search").addEventListener("input", () => renderAll());
+  $("search-summary").addEventListener("click", (event) => {
+    const button = event.target.closest("[data-goto]");
+    if (!button || button.disabled) return;
+    selectTab(button.dataset.goto);
   });
 
   $("ticket-list").addEventListener("change", (event) => {
@@ -221,19 +279,52 @@ function bindShell() {
   $("auth-dialog").addEventListener("close", () => {
     $("auth-error").hidden = true;
   });
-  localizeRequired($("ticket-title"), "أدخل عنوان التذكرة.");
-  localizeRequired($("ticket-description"), "أدخل وصف التذكرة.");
-  localizeRequired($("project-name"), "أدخل اسم المشروع.");
-  localizeRequired($("project-organization"), "أدخل المنظمة أو الجهة المانحة.");
-  localizeRequired($("file-input"), "اختر ملفًا للرفع.");
-  localizeRequired($("auth-email"), "أدخل بريدًا إلكترونيًا صالحًا.");
-  localizeRequired($("auth-password"), "أدخل كلمة مرور من ٦ أحرف على الأقل.");
+  localizeRequired($("ticket-title"), "validation.ticketTitle");
+  localizeRequired($("ticket-description"), "validation.ticketDescription");
+  localizeRequired($("project-name"), "validation.projectName");
+  localizeRequired($("project-organization"), "validation.organization");
+  localizeRequired($("file-input"), "validation.file");
+  localizeRequired($("auth-email"), "validation.email");
+  localizeRequired($("auth-password"), "validation.password");
 }
 
-function localizeRequired(input, message) {
+function changeLang(code) {
+  setLang(code);
+  applyChrome();
+  renderSession();
+  renderMode();
+  renderAuthMode();
+  refreshFileLabel();
+  $("project-progress-out").textContent = formatNumber($("project-progress").value);
+  renderAll();
+}
+
+function applyChrome() {
+  const description = document.querySelector('meta[name="description"]');
+  document.title = t("meta.title");
+  if (description) description.setAttribute("content", t("meta.description"));
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    node.textContent = t(node.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+    node.setAttribute("placeholder", t(node.dataset.i18nPlaceholder));
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+    node.setAttribute("aria-label", t(node.dataset.i18nAria));
+  });
+  document.querySelectorAll("[data-set-lang]").forEach((button) => {
+    button.setAttribute("aria-pressed", button.dataset.setLang === getLang() ? "true" : "false");
+  });
+  const more = $("lang-more");
+  if (more) more.value = getLang() === "ar" || getLang() === "en" ? "" : getLang();
+  refreshValidityMessages();
+}
+
+function localizeRequired(input, key) {
+  input.dataset.validityKey = key;
   const sync = () => {
     if (input.validity.valueMissing || input.validity.tooShort || input.validity.typeMismatch) {
-      input.setCustomValidity(message);
+      input.setCustomValidity(t(input.dataset.validityKey));
     } else {
       input.setCustomValidity("");
     }
@@ -242,6 +333,21 @@ function localizeRequired(input, message) {
   input.addEventListener("input", sync);
   input.addEventListener("change", sync);
   sync();
+}
+
+function refreshValidityMessages() {
+  document.querySelectorAll("[data-validity-key]").forEach((input) => {
+    if (input.validity.valueMissing || input.validity.tooShort || input.validity.typeMismatch) {
+      input.setCustomValidity(t(input.dataset.validityKey));
+    } else {
+      input.setCustomValidity("");
+    }
+  });
+}
+
+function refreshFileLabel() {
+  const file = $("file-input").files && $("file-input").files[0];
+  $("file-label").textContent = file ? file.name : t("form.chooseFile");
 }
 
 async function connect() {
@@ -272,7 +378,7 @@ async function connect() {
     state.client = null;
     renderSession();
     renderMode();
-    toast("تعذّر تحميل مكتبة Supabase. تحقق من الاتصال ثم أعد تحميل الصفحة.", "danger");
+    toast(t("toast.libraryFail"), "danger");
   }
 }
 
@@ -286,6 +392,7 @@ function selectTab(name) {
   document.querySelectorAll("[data-panel]").forEach((panel) => {
     panel.hidden = panel.dataset.panel !== name;
   });
+  renderSearchSummary();
   if (mode() === "signed-in") void refreshActive();
 }
 
@@ -293,12 +400,12 @@ function renderSession() {
   const bar = $("session-bar");
   bar.replaceChildren();
   if (mode() === "signed-in") {
-    const email = state.session.user.email || "مستخدم";
+    const email = state.session.user.email || "—";
     const who = el("div", { class: "who" }, [
       el("span", { class: "avatar", text: email.slice(0, 1).toUpperCase() }),
       el("span", { text: email }),
     ]);
-    const button = el("button", { type: "button", class: "btn btn-header", text: "خروج" });
+    const button = el("button", { type: "button", class: "btn btn-header", text: t("auth.signOut") });
     button.addEventListener("click", () => void signOut());
     bar.append(who, button);
     return;
@@ -306,7 +413,7 @@ function renderSession() {
   const button = el("button", {
     type: "button",
     class: "btn btn-header",
-    text: "دخول",
+    text: t("auth.signIn"),
   });
   button.addEventListener("click", openAuth);
   bar.append(button);
@@ -317,42 +424,48 @@ function renderMode() {
   const banner = $("setup-banner");
   if (state.configState === "secret") {
     banner.hidden = false;
-    banner.querySelector("strong").textContent = "المفتاح السري غير مقبول في الموقع";
-    banner.querySelector("p").textContent =
-      "استبدل القيمة في config.js بالمفتاح القابل للنشر. لا تضع service_role ولا مفتاح sb_secret في صفحة عامة.";
+    banner.querySelector("strong").textContent = t("banner.secret.title");
+    banner.querySelector("p").textContent = t("banner.secret.body");
   } else if (state.configState === "library") {
     banner.hidden = false;
-    banner.querySelector("strong").textContent = "تعذّر الاتصال بمكتبة Supabase";
-    banner.querySelector("p").textContent =
-      "تعذّر تحميل @supabase/supabase-js. أعد تحميل الصفحة عندما يكون الاتصال متاحًا.";
+    banner.querySelector("strong").textContent = t("banner.library.title");
+    banner.querySelector("p").textContent = t("banner.library.body");
   } else if (state.configState === "missing") {
     banner.hidden = false;
+    banner.querySelector("strong").textContent = t("banner.setup.title");
+    banner.querySelector("p").textContent = "";
+    banner.querySelector("p").append(
+      el("span", { text: t("banner.setup.before") }),
+      " ",
+      el("code", { text: "config.js" }),
+      el("span", { text: t("banner.setup.middle") }),
+      " ",
+      el("code", { text: "supabase/schema.sql" }),
+      " ",
+      el("span", { text: t("banner.setup.after") }),
+    );
   } else {
     banner.hidden = true;
   }
 
   const note = mode() === "signed-in"
-    ? "السجلات أدناه خاصة بحسابك في Supabase."
+    ? t("workspace.note.signedIn")
     : mode() === "signed-out"
-      ? "سجّل الدخول لعرض سجلاتك وإنشاء تذاكر ومشاريع وملفات."
-      : "البيانات الظاهرة معاينة للشكل فقط، ولن تُحفظ حتى يكتمل الإعداد.";
+      ? t("workspace.note.signedOut")
+      : t("workspace.note.setup");
   $("workspace-note").textContent = note;
   document.querySelectorAll("[data-lock-note]").forEach((node) => {
     node.hidden = mode() === "signed-in";
-    node.textContent = mode() === "signed-out"
-      ? "سجّل الدخول لحفظ هذه البيانات."
-      : "يمكنك تجربة النموذج محليًا. الحفظ الفعلي يبدأ بعد إعداد Supabase وتسجيل الدخول.";
+    node.textContent = mode() === "signed-out" ? t("lock.signedOut") : t("lock.setup");
   });
 }
 
 function renderAuthMode() {
   const signup = state.authMode === "signup";
-  $("auth-title").textContent = signup ? "إنشاء حساب" : "دخول النظام";
-  $("auth-help").textContent = signup
-    ? "أنشئ حسابًا بالبريد وكلمة المرور. قد يطلب المشروع تأكيد البريد قبل الدخول."
-    : "أدخل البريد وكلمة المرور للدخول إلى مساحة العمل.";
-  $("auth-submit").textContent = signup ? "إنشاء الحساب" : "دخول";
-  $("auth-switch").textContent = signup ? "لدي حساب" : "إنشاء حساب";
+  $("auth-title").textContent = signup ? t("auth.signup.title") : t("auth.signin.title");
+  $("auth-help").textContent = signup ? t("auth.help.signup") : t("auth.help.signin");
+  $("auth-submit").textContent = signup ? t("auth.submit.signup") : t("auth.submit.signin");
+  $("auth-switch").textContent = signup ? t("auth.switch.toSignin") : t("auth.switch.toSignup");
   $("auth-password").autocomplete = signup ? "new-password" : "current-password";
 }
 
@@ -387,14 +500,14 @@ async function submitAuth() {
     if (state.authMode === "signup" && !result.data.session) {
       state.authMode = "signin";
       renderAuthMode();
-      $("auth-help").textContent = "تم إنشاء الحساب. إذا كان تأكيد البريد مفعّلًا، افتح الرسالة ثم سجّل الدخول.";
+      $("auth-help").textContent = t("auth.help.created");
       return;
     }
     const signedUp = state.authMode === "signup";
     state.authMode = "signin";
     closeAuth();
     $("auth-form").reset();
-    toast(signedUp ? "تم إنشاء الحساب والدخول." : "تم تسجيل الدخول.");
+    toast(signedUp ? t("toast.signedUp") : t("toast.signedIn"));
   } catch (error) {
     errorNode.hidden = false;
     errorNode.textContent = humanize(error);
@@ -406,7 +519,7 @@ async function submitAuth() {
 async function signOut() {
   const { error } = await state.client.auth.signOut();
   if (error) toast(humanize(error), "danger");
-  else toast("تم تسجيل الخروج.");
+  else toast(t("toast.signedOut"));
 }
 
 function clearLiveData() {
@@ -457,7 +570,7 @@ async function refreshProjects() {
   const status = $("project-status-filter").value;
   let query = state.client
     .from("humanitarian_projects")
-    .select("id,name,organization,status,progress,notes,created_at")
+    .select("id,name,organization,status,progress,notes,created_at,updated_at")
     .order("created_at", { ascending: false })
     .limit(100);
   if (status) query = query.eq("status", status);
@@ -494,76 +607,324 @@ function renderAll() {
   renderFiles();
 }
 
-function visibleTickets() {
+function searchRows(rows, blobOf) {
+  return rankMatches($("smart-search").value, rows, blobOf);
+}
+
+function viewTickets() {
   const status = $("ticket-status-filter").value;
   const priority = $("ticket-priority-filter").value;
-  return state.tickets.filter((row) => {
+  const filtered = state.tickets.filter((row) => {
     if (status && row.status !== status) return false;
     if (priority && row.priority !== priority) return false;
     return true;
   });
+  const matched = searchRows(filtered, (row) => expandTerms(
+    row.title,
+    row.description,
+    row.system,
+    row.status,
+    row.priority,
+  ));
+  if (isSearchActive($("smart-search").value)) return matched;
+  return sortTickets(matched, $("ticket-sort").value);
 }
 
-function visibleProjects() {
+function viewProjects() {
   const status = $("project-status-filter").value;
-  return state.projects.filter((row) => !status || row.status === status);
+  const filtered = state.projects.filter((row) => !status || row.status === status);
+  return searchRows(filtered, (row) => expandTerms(
+    row.name,
+    row.organization,
+    stripResourceTag(row.notes || ""),
+    row.status,
+  ));
+}
+
+function viewFiles() {
+  return searchRows(state.documents, (row) => expandTerms(row.file_name, row.notes));
 }
 
 function renderTickets() {
-  const rows = mode() === "signed-in" ? state.tickets : visibleTickets();
-  const list = $("ticket-list");
-  $("count-tickets").textContent = mode() === "signed-out" ? "—" : String(rows.length);
-  if (!rows.length) {
-    list.replaceChildren(el("div", { class: "card empty", text: "لا توجد تذاكر مطابقة." }));
-    return;
-  }
-  list.replaceChildren(...rows.map(ticketCard));
+  paintList("ticket-list", "count-tickets", viewTickets(), "empty.tickets", ticketCard);
 }
 
 function renderProjects() {
-  const rows = mode() === "signed-in" ? state.projects : visibleProjects();
-  const list = $("project-list");
-  $("count-projects").textContent = mode() === "signed-out" ? "—" : String(rows.length);
-  if (!rows.length) {
-    list.replaceChildren(el("div", { class: "card empty", text: "لا توجد مشاريع مطابقة." }));
-    return;
-  }
-  list.replaceChildren(...rows.map(projectCard));
+  paintList("project-list", "count-projects", viewProjects(), "empty.projects", projectCard);
 }
 
 function renderFiles() {
-  const list = $("file-list");
-  $("count-files").textContent = mode() === "signed-out" ? "—" : String(state.documents.length);
-  if (!state.documents.length) {
-    list.replaceChildren(el("div", { class: "card empty", text: "لا توجد ملفات بعد." }));
+  paintList("file-list", "count-files", viewFiles(), "empty.files", fileCard);
+}
+
+function paintList(listId, countId, rows, emptyKey, card) {
+  $(countId).textContent = mode() === "signed-out" ? "—" : formatNumber(rows.length);
+  const list = $(listId);
+  if (!rows.length) {
+    const searching = isSearchActive($("smart-search").value);
+    list.replaceChildren(el("div", { class: "card empty", text: t(searching ? "empty.search" : emptyKey) }));
+  } else {
+    list.replaceChildren(...rows.map(card));
+  }
+  renderInsights();
+  renderSearchSummary();
+}
+
+function renderSearchSummary() {
+  const box = $("search-summary");
+  if (!box) return;
+  if (!isSearchActive($("smart-search").value)) {
+    box.replaceChildren();
     return;
   }
-  list.replaceChildren(...state.documents.map(fileCard));
+  const groups = [
+    ["support", "search.tickets", countMatches("tickets")],
+    ["projects", "search.projects", countMatches("projects")],
+    ["files", "search.files", countMatches("files")],
+  ];
+  box.replaceChildren(...groups.map(([tab, key, count]) => {
+    const button = el("button", {
+      type: "button",
+      class: "jump",
+      "data-goto": tab,
+      text: `${t(key)} ${formatNumber(count)}`,
+    });
+    if (!count) button.disabled = true;
+    if (state.tab === tab) button.setAttribute("aria-current", "true");
+    return button;
+  }));
+}
+
+function countMatches(kind) {
+  if (kind === "tickets") return viewTickets().length;
+  if (kind === "projects") return viewProjects().length;
+  return viewFiles().length;
+}
+
+function renderInsights() {
+  const model = buildOpsModel(state);
+  const preview = $("ops-preview");
+  if (preview) preview.hidden = mode() !== "setup";
+  renderThreat(model);
+  renderRisk(model);
+  renderEvents(model);
+  renderHealth(model);
+  renderPosture(model);
+  renderIncidents(model);
+  renderChecks(model);
+  renderTraffic(model);
+  const note = $("ops-map-note");
+  if (note) note.textContent = model.markers.length ? t("ops.map.note") : t("ops.map.empty");
+  if (opsMap) opsMap.setMarkers(model.markers);
+}
+
+const BAND_COLOR = {
+  critical: "#fb7185",
+  high: "#fbbf24",
+  medium: "#38bdf8",
+  low: "#94a3b8",
+};
+
+function renderThreat(model) {
+  const host = $("ops-threat-body");
+  if (!host) return;
+  const total = model.openCount;
+  const segments = model.bands.map((row) => ({ ...row, color: BAND_COLOR[row.id] }));
+  host.replaceChildren(
+    el("div", { class: "threat-layout" }, [
+      el("div", { class: "gauge" }, [
+        donutSvg(segments),
+        el("div", { class: "gauge-value" }, [
+          el("strong", { class: "mono", text: formatNumber(total) }),
+          el("span", { text: total ? t("ops.incidents.label") : t("ops.threat.empty") }),
+        ]),
+      ]),
+      legend(segments, (row) => t(`score.band.${row.id}`)),
+    ]),
+  );
+  host.setAttribute("aria-label", `${t("ops.threat")} ${formatNumber(total)}`);
+}
+
+function renderRisk(model) {
+  const host = $("ops-risk-body");
+  if (!host) return;
+  const hasTickets = model.series.some((point) => point.count > 0);
+  if (!hasTickets) {
+    host.replaceChildren(el("p", { class: "ops-note", text: t("ops.risk.empty") }));
+    return;
+  }
+  host.replaceChildren(trendSvg(model.series.map((point) => point.avgScore), "#67e8f9"), el("p", { class: "ops-note", text: t("ops.risk.caption") }));
+}
+
+function renderEvents(model) {
+  const host = $("ops-events-body");
+  if (!host) return;
+  if (!model.events.length) {
+    host.replaceChildren(el("p", { class: "ops-note", text: t("ops.events.empty") }));
+    return;
+  }
+  const list = el("ul", { class: "event-list" });
+  model.events.forEach((row) => {
+    list.append(el("li", {}, [
+      el("span", { class: "event-score", text: formatNumber(row.score) }),
+      el("strong", { text: row.ticket.title || "" }),
+      el("span", { text: formatDate(row.ticket.created_at) }),
+    ]));
+  });
+  host.replaceChildren(list);
+}
+
+function renderHealth(model) {
+  const host = $("ops-health-body");
+  if (!host) return;
+  const domains = [
+    ["network", "ops.health.network"],
+    ["endpoint", "ops.health.endpoint"],
+    ["apps", "ops.health.apps"],
+    ["data", "ops.health.data"],
+  ];
+  host.replaceChildren(el("div", { class: "health-grid" }, domains.map(([id, key]) => {
+    const domain = model.health[id];
+    const value = domain.score == null ? "—" : formatNumber(domain.score);
+    return el("div", { class: "mini-gauge" }, [
+      gaugeSvg(domain.score == null ? 0 : domain.score, domain.score == null ? "rgba(255,255,255,0.2)" : "#67e8f9"),
+      el("strong", { text: value }),
+      el("span", { text: t(key) }),
+      el("span", { text: domain.score == null ? t("ops.health.empty") : "" }),
+    ]);
+  })));
+}
+
+function renderPosture(model) {
+  const host = $("kpi-readiness");
+  if (!host) return;
+  const readiness = model.insights.readiness;
+  if (readiness.index == null) {
+    host.replaceChildren(
+      el("p", { class: "incident-count", text: "—" }),
+      el("p", { class: "ops-note", text: t("kpi.noRecords") }),
+    );
+    host.setAttribute("aria-label", t("ops.posture"));
+    return;
+  }
+  const color = READY_COLOR[readiness.band] || READY_COLOR.steady;
+  host.replaceChildren(
+    el("div", { class: "posture-layout" }, [
+      shieldSvg(),
+      el("div", { class: "gauge" }, [
+        gaugeSvg(readiness.index, color),
+        el("div", { class: "gauge-value" }, [
+          el("strong", { text: formatNumber(readiness.index) }),
+          el("span", { text: t(`kpi.band.${readiness.band}`) }),
+        ]),
+      ]),
+    ]),
+    el("ul", { class: "factor-list" }, [
+      factor(t("kpi.open"), state.tickets.length ? formatNumber(readiness.ticketScore) : "—"),
+      factor(t("kpi.completion"), state.projects.length ? formatNumber(model.insights.averageProgress, 0) : "—"),
+      factor(t("kpi.storage"), state.documents.length ? formatBytes(model.insights.storage.totalBytes) : "—"),
+      factor(t("kpi.breaches"), state.tickets.length ? formatNumber(readiness.breachCount) : "—"),
+    ]),
+  );
+  host.setAttribute("aria-label", `${t("ops.posture")} ${formatNumber(readiness.index)}`);
+}
+
+function renderIncidents(model) {
+  const host = $("ops-incidents-body");
+  if (!host) return;
+  host.replaceChildren(
+    el("div", { class: "stat-line" }, [
+      el("strong", { class: "incident-count", text: formatNumber(model.openCount) }),
+      el("span", { text: t("ops.incidents.label") }),
+    ]),
+    sparkSvg(model.series.map((point) => point.count)),
+  );
+}
+
+function renderChecks(model) {
+  const host = $("ops-compliance-body");
+  if (!host) return;
+  host.replaceChildren(el("ul", { class: "check-list" }, model.checks.map((check) => el("li", {}, [
+    el("span", { text: t(`ops.check.${check.id}`) }),
+    el("b", { class: "check-value", text: check.value == null ? "—" : `${formatNumber(check.value)}%` }),
+  ]))));
+}
+
+function renderTraffic(model) {
+  const host = $("ops-traffic-body");
+  if (!host) return;
+  const max = Math.max(1, ...model.bySystem.map((row) => row.count));
+  const total = model.bySystem.reduce((sum, row) => sum + row.count, 0);
+  const rows = model.bySystem.map((row) => {
+    const track = el("div", { class: "traffic-track" }, [el("i")]);
+    track.firstChild.style.width = `${(row.count / max) * 100}%`;
+    return el("div", { class: "traffic-row" }, [
+      el("span", { text: t(`system.${row.id}`) }),
+      track,
+      el("b", { class: "mono", text: formatNumber(row.count) }),
+    ]);
+  });
+  host.replaceChildren(...rows);
+  if (!total) host.append(el("p", { class: "ops-note", text: t("ops.traffic.empty") }));
+}
+
+function trendSvg(values, color) {
+  const svg = svgEl("svg", { viewBox: "0 0 240 72", class: "trend", "aria-hidden": "true" });
+  const max = Math.max(100, ...values);
+  const step = values.length > 1 ? 220 / (values.length - 1) : 0;
+  const points = values.map((value, index) => `${10 + index * step},${62 - (value / max) * 50}`).join(" ");
+  svg.append(svgEl("polyline", { points, fill: "none", stroke: color, "stroke-width": "2" }));
+  return svg;
+}
+
+function sparkSvg(values) {
+  const svg = svgEl("svg", { viewBox: "0 0 240 48", class: "spark", "aria-hidden": "true" });
+  const max = Math.max(1, ...values);
+  const step = values.length > 1 ? 220 / (values.length - 1) : 0;
+  const points = values.map((value, index) => `${10 + index * step},${40 - (value / max) * 30}`).join(" ");
+  svg.append(svgEl("polyline", { points, fill: "none", stroke: "#7ef0f8", "stroke-width": "2" }));
+  return svg;
+}
+
+function shieldSvg() {
+  const svg = svgEl("svg", { viewBox: "0 0 64 64", class: "shield", "aria-hidden": "true" });
+  svg.append(svgEl("path", {
+    d: "M32 6 54 16v16c0 14-9 22-22 26C19 54 10 46 10 32V16L32 6z",
+    fill: "rgba(8, 40, 52, 0.85)",
+    stroke: "#7ef0f8",
+    "stroke-width": "2",
+  }));
+  return svg;
 }
 
 function ticketCard(row) {
-  const status = el("select", { "data-ticket-status": row.id, "aria-label": "تغيير حالة التذكرة" });
-  Object.entries(TICKET_STATUS).forEach(([value, label]) => {
-    const option = el("option", { value, text: label });
-    if (value === row.status) option.selected = true;
-    status.append(option);
-  });
+  const scored = scoreTicket(row);
+  const status = el("select", { "data-ticket-status": row.id, "aria-label": t("action.ticketStatus") });
+  fillSelect(status, TICKET_STATUSES, "status", row.status);
   const remove = el("button", {
     type: "button",
     class: "btn btn-danger",
-    text: "حذف",
+    text: t("action.delete"),
     "data-delete-ticket": row.id,
   });
   const head = [el("h3", { text: row.title })];
-  if (row.preview) head.push(el("span", { class: "badge badge-preview", text: "معاينة" }));
+  if (row.preview) head.push(el("span", { class: "badge badge-preview", text: t("badge.preview") }));
+  const score = badge(
+    `${t("score.smart")} ${formatNumber(scored.score)} · ${t(`score.band.${scored.band}`)}`,
+    `badge-score badge-score-${scored.band}`,
+  );
+  score.title = t("score.detail", scored.parts);
+  const meta = [
+    badge(t(`system.${row.system}`), ""),
+    badge(t(`status.${row.status}`), `badge-${row.status}`),
+    badge(t(`priority.${row.priority}`), `badge-${row.priority}`),
+    score,
+  ];
+  if (scored.breached) meta.push(badge(t("score.breach"), "badge-breach"));
+  meta.push(el("span", { text: formatDate(row.created_at) }));
   return el("article", { class: "card item" }, [
     el("div", { class: "item-top" }, head),
-    el("div", { class: "meta" }, [
-      badge(SYSTEMS[row.system] || row.system, ""),
-      badge(TICKET_STATUS[row.status] || row.status, `badge-${row.status}`),
-      badge(PRIORITY[row.priority] || row.priority, `badge-${row.priority}`),
-      el("span", { text: formatDate(row.created_at) }),
-    ]),
+    el("div", { class: "meta" }, meta),
     el("p", { text: row.description || "" }),
     el("div", { class: "item-actions" }, [status, remove]),
   ]);
@@ -571,43 +932,49 @@ function ticketCard(row) {
 
 function projectCard(row) {
   const progress = Math.max(0, Math.min(100, Number(row.progress) || 0));
-  const status = el("select", { "data-project-status": row.id, "aria-label": "تغيير حالة المشروع" });
-  Object.entries(PROJECT_STATUS).forEach(([value, label]) => {
-    const option = el("option", { value, text: label });
-    if (value === row.status) option.selected = true;
-    status.append(option);
-  });
-  const bar = el("div", { class: "bar" }, [el("span")]);
+  const analysis = analyzeProject(row);
+  const tone = analysis.health >= 75 ? "good" : analysis.health >= 50 ? "mid" : "bad";
+  const status = el("select", { "data-project-status": row.id, "aria-label": t("action.projectStatus") });
+  fillSelect(status, PROJECT_STATUSES, "projectStatus", row.status);
+  const bar = el("div", { class: tone === "good" ? "bar" : `bar bar-${tone}` }, [el("span")]);
   bar.firstChild.style.width = `${progress}%`;
   const head = [el("h3", { text: row.name })];
-  head.push(el("span", {
-    class: row.preview ? "badge badge-preview" : "badge",
-    text: row.preview ? "معاينة" : `${progress}%`,
-  }));
-  return el("article", { class: "card item" }, [
+  if (row.preview) head.push(el("span", { class: "badge badge-preview", text: t("badge.preview") }));
+  const notes = stripResourceTag(row.notes || "");
+  const children = [
     el("div", { class: "item-top" }, head),
     el("div", { class: "meta" }, [
       el("span", { text: row.organization }),
-      badge(PROJECT_STATUS[row.status] || row.status, `badge-${row.status}`),
+      badge(t(`projectStatus.${row.status}`), `badge-${row.status}`),
+      badge(`${formatNumber(progress)}%`, ""),
+      badge(`${t("health.label")} ${formatNumber(analysis.health)}`, `badge-health-${tone}`),
+      badge(t(`risk.${analysis.riskBand}`), `badge-score badge-score-${analysis.riskBand === "high" ? "critical" : analysis.riskBand === "medium" ? "high" : "low"}`),
+      el("span", { text: t("health.expected", { value: formatNumber(analysis.expected) }) }),
       el("span", { text: formatDate(row.created_at) }),
     ]),
     bar,
-    el("p", { text: row.notes || "" }),
-    el("div", { class: "item-actions" }, [
-      status,
-      el("button", {
-        type: "button",
-        class: "btn btn-danger",
-        text: "حذف",
-        "data-delete-project": row.id,
-      }),
-    ]),
-  ]);
+  ];
+  if (notes) children.push(el("p", { text: notes }));
+  const recs = el("ul", { class: "recs" });
+  analysis.recommendations.slice(0, 3).forEach((code) => {
+    recs.append(el("li", { text: t(`rec.${code}`) }));
+  });
+  children.push(recs);
+  children.push(el("div", { class: "item-actions" }, [
+    status,
+    el("button", {
+      type: "button",
+      class: "btn btn-danger",
+      text: t("action.delete"),
+      "data-delete-project": row.id,
+    }),
+  ]));
+  return el("article", { class: "card item" }, children);
 }
 
 function fileCard(row) {
   const head = [el("h3", { text: row.file_name })];
-  if (row.preview) head.push(el("span", { class: "badge badge-preview", text: "معاينة" }));
+  if (row.preview) head.push(el("span", { class: "badge badge-preview", text: t("badge.preview") }));
   const body = [
     el("div", { class: "item-top" }, head),
     el("div", { class: "meta" }, [
@@ -622,14 +989,14 @@ function fileCard(row) {
       el("button", {
         type: "button",
         class: "btn btn-ghost",
-        text: "تنزيل",
+        text: t("action.download"),
         "data-download": row.id,
         "data-name": row.file_name,
       }),
       el("button", {
         type: "button",
         class: "btn btn-danger",
-        text: "حذف",
+        text: t("action.delete"),
         "data-delete-file": row.id,
         "data-path": row.storage_path || "",
       }),
@@ -637,8 +1004,32 @@ function fileCard(row) {
   ]);
 }
 
+function fillSelect(select, values, group, current) {
+  values.forEach((value) => {
+    const option = el("option", { value, text: t(`${group}.${value}`) });
+    if (value === current) option.selected = true;
+    select.append(option);
+  });
+}
+
 function badge(text, extra) {
   return el("span", { class: `badge ${extra}`.trim(), text });
+}
+
+function factor(label, value) {
+  return el("li", {}, [el("span", { text: label }), el("b", { text: value })]);
+}
+
+function legend(segments, labelOf) {
+  return el("ul", { class: "legend" }, segments.map((row) => {
+    const swatch = el("i", { class: "swatch" });
+    swatch.style.background = row.color;
+    return el("li", {}, [
+      swatch,
+      el("span", { text: labelOf(row) }),
+      el("b", { text: formatNumber(row.count) }),
+    ]);
+  }));
 }
 
 async function createTicket() {
@@ -660,7 +1051,7 @@ async function createTicket() {
     });
     $("ticket-form").reset();
     renderTickets();
-    toast("أُضيفت التذكرة إلى المعاينة المحلية فقط.");
+    toast(t("toast.previewTicket"));
     return;
   }
   const { error } = await state.client.from("support_tickets").insert({
@@ -672,7 +1063,7 @@ async function createTicket() {
     return;
   }
   $("ticket-form").reset();
-  toast("حُفظت التذكرة.");
+  toast(t("toast.savedTicket"));
   await refreshTickets();
 }
 
@@ -681,32 +1072,32 @@ async function updateTicketStatus(id, status) {
     renderTickets();
     return;
   }
-  if (!TICKET_STATUS[status]) return;
+  if (!TICKET_STATUSES.includes(status)) return;
   if (mode() === "setup") {
     const row = state.tickets.find((item) => String(item.id) === String(id));
     if (row) row.status = status;
     renderTickets();
-    toast("تغيّرت الحالة في المعاينة المحلية فقط.");
+    toast(t("toast.previewStatus"));
     return;
   }
   const { error } = await state.client.from("support_tickets").update({ status }).eq("id", id);
   if (error) toast(humanize(error), "danger");
-  else toast("تم تحديث حالة التذكرة.");
+  else toast(t("toast.updatedTicket"));
   await refreshTickets();
 }
 
 async function deleteTicket(id) {
   if (!guardWrite()) return;
-  if (!window.confirm("حذف هذه التذكرة؟")) return;
+  if (!window.confirm(t("confirm.deleteTicket"))) return;
   if (mode() === "setup") {
     state.tickets = state.tickets.filter((item) => String(item.id) !== String(id));
     renderTickets();
-    toast("حُذفت التذكرة من المعاينة المحلية.");
+    toast(t("toast.previewDeleteTicket"));
     return;
   }
   const { error } = await state.client.from("support_tickets").delete().eq("id", id);
   if (error) toast(humanize(error), "danger");
-  else toast("حُذفت التذكرة.");
+  else toast(t("toast.deletedTicket"));
   await refreshTickets();
 }
 
@@ -717,7 +1108,11 @@ async function createProject() {
     organization: $("project-organization").value.trim(),
     status: $("project-status").value,
     progress: Number($("project-progress").value),
-    notes: $("project-notes").value.trim(),
+    notes: encodeResourceTag(
+      $("project-notes").value.trim(),
+      parseLooseNumber($("project-budget").value),
+      parseLooseNumber($("project-beneficiaries").value),
+    ),
   };
   if (!payload.name || !payload.organization) return;
   if (mode() === "setup") {
@@ -725,12 +1120,13 @@ async function createProject() {
       ...payload,
       id: `preview-${Date.now()}`,
       created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
       preview: true,
     });
     $("project-form").reset();
-    $("project-progress-out").textContent = "0";
+    $("project-progress-out").textContent = formatNumber(0);
     renderProjects();
-    toast("أُضيف المشروع إلى المعاينة المحلية فقط.");
+    toast(t("toast.previewProject"));
     return;
   }
   const { error } = await state.client.from("humanitarian_projects").insert({
@@ -742,8 +1138,8 @@ async function createProject() {
     return;
   }
   $("project-form").reset();
-  $("project-progress-out").textContent = "0";
-  toast("حُفظ المشروع.");
+  $("project-progress-out").textContent = formatNumber(0);
+  toast(t("toast.savedProject"));
   await refreshProjects();
 }
 
@@ -752,32 +1148,35 @@ async function updateProjectStatus(id, status) {
     renderProjects();
     return;
   }
-  if (!PROJECT_STATUS[status]) return;
+  if (!PROJECT_STATUSES.includes(status)) return;
   if (mode() === "setup") {
     const row = state.projects.find((item) => String(item.id) === String(id));
-    if (row) row.status = status;
+    if (row) {
+      row.status = status;
+      row.updated_at = new Date().toISOString();
+    }
     renderProjects();
-    toast("تغيّرت الحالة في المعاينة المحلية فقط.");
+    toast(t("toast.previewStatus"));
     return;
   }
   const { error } = await state.client.from("humanitarian_projects").update({ status }).eq("id", id);
   if (error) toast(humanize(error), "danger");
-  else toast("تم تحديث حالة المشروع.");
+  else toast(t("toast.updatedProject"));
   await refreshProjects();
 }
 
 async function deleteProject(id) {
   if (!guardWrite()) return;
-  if (!window.confirm("حذف هذا المشروع؟")) return;
+  if (!window.confirm(t("confirm.deleteProject"))) return;
   if (mode() === "setup") {
     state.projects = state.projects.filter((item) => String(item.id) !== String(id));
     renderProjects();
-    toast("حُذف المشروع من المعاينة المحلية.");
+    toast(t("toast.previewDeleteProject"));
     return;
   }
   const { error } = await state.client.from("humanitarian_projects").delete().eq("id", id);
   if (error) toast(humanize(error), "danger");
-  else toast("حُذف المشروع.");
+  else toast(t("toast.deletedProject"));
   await refreshProjects();
 }
 
@@ -786,7 +1185,7 @@ async function uploadFile() {
   const file = $("file-input").files && $("file-input").files[0];
   if (!file) return;
   if (file.size > FILE_LIMIT) {
-    toast("حجم الملف يتجاوز ٥٠ م.ب.", "danger");
+    toast(t("toast.fileTooBig"), "danger");
     return;
   }
   const notes = $("file-notes").value.trim();
@@ -800,9 +1199,9 @@ async function uploadFile() {
       preview: true,
     });
     $("file-form").reset();
-    $("file-label").textContent = "اختيار ملف";
+    refreshFileLabel();
     renderFiles();
-    toast("أُضيف الملف إلى المعاينة المحلية ولن يُرفع.");
+    toast(t("toast.previewFile"));
     return;
   }
   const path = `${state.session.user.id}/${Date.now()}-${safeName(file.name)}`;
@@ -828,15 +1227,15 @@ async function uploadFile() {
     return;
   }
   $("file-form").reset();
-  $("file-label").textContent = "اختيار ملف";
-  toast("تم رفع الملف.");
+  refreshFileLabel();
+  toast(t("toast.uploadedFile"));
   await refreshFiles();
 }
 
 async function downloadFile(id, name) {
   const row = state.documents.find((item) => String(item.id) === String(id));
   if (!row || row.preview || mode() !== "signed-in") {
-    toast(mode() === "signed-in" ? "الملف غير متاح." : "التنزيل متاح بعد إعداد Supabase وتسجيل الدخول.");
+    toast(mode() === "signed-in" ? t("toast.fileMissing") : t("toast.needAuthDownload"));
     return;
   }
   const { data, error } = await state.client.storage.from(BUCKET).download(row.storage_path);
@@ -856,11 +1255,11 @@ async function downloadFile(id, name) {
 
 async function deleteFile(id, path) {
   if (!guardWrite()) return;
-  if (!window.confirm("حذف هذا الملف؟")) return;
+  if (!window.confirm(t("confirm.deleteFile"))) return;
   if (mode() === "setup") {
     state.documents = state.documents.filter((item) => String(item.id) !== String(id));
     renderFiles();
-    toast("حُذف الملف من المعاينة المحلية.");
+    toast(t("toast.previewDeleteFile"));
     return;
   }
   if (path) {
@@ -872,7 +1271,7 @@ async function deleteFile(id, path) {
   }
   const { error } = await state.client.from("documents_meta").delete().eq("id", id);
   if (error) toast(humanize(error), "danger");
-  else toast("حُذف الملف.");
+  else toast(t("toast.deletedFile"));
   await refreshFiles();
 }
 
@@ -896,18 +1295,14 @@ function guardWrite() {
 
 function humanize(error) {
   const message = String(error?.message || error || "");
-  if (/invalid login credentials/i.test(message)) return "البريد أو كلمة المرور غير صحيحة.";
-  if (/email not confirmed/i.test(message)) return "يرجى تأكيد البريد الإلكتروني أولًا.";
-  if (/already registered|already been registered/i.test(message)) return "هذا البريد مسجّل مسبقًا. جرّب تسجيل الدخول.";
-  if (/password/i.test(message) && /at least|weak|short/i.test(message)) return "كلمة المرور قصيرة. استخدم ٦ أحرف على الأقل.";
-  if (/permission denied|42501|row-level security|rls/i.test(message)) {
-    return "لا توجد صلاحية. تأكد من تنفيذ supabase/schema.sql وأنك مسجّل الدخول.";
-  }
-  if (/bucket|not found/i.test(message)) return "تعذّر الوصول إلى حاوية الملفات hts-files.";
-  if (/failed to fetch|network|load failed|unexpected token/i.test(message)) {
-    return "تعذّر الاتصال بخدمة Supabase. تحقق من العنوان في config.js.";
-  }
-  return "تعذّرت العملية. تحقق من الإعداد ثم أعد المحاولة.";
+  if (/invalid login credentials/i.test(message)) return t("error.credentials");
+  if (/email not confirmed/i.test(message)) return t("error.confirmEmail");
+  if (/already registered|already been registered/i.test(message)) return t("error.registered");
+  if (/password/i.test(message) && /at least|weak|short/i.test(message)) return t("error.password");
+  if (/permission denied|42501|row-level security|rls/i.test(message)) return t("error.rls");
+  if (/bucket|not found/i.test(message)) return t("error.bucket");
+  if (/failed to fetch|network|load failed|unexpected token/i.test(message)) return t("error.network");
+  return t("error.generic");
 }
 
 function toast(message, tone) {
@@ -916,17 +1311,25 @@ function toast(message, tone) {
   window.setTimeout(() => node.remove(), 4200);
 }
 
+function formatNumber(value, digits = 0) {
+  return new Intl.NumberFormat(intlLocale(), {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+  }).format(Number(value) || 0);
+}
+
 function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat("ar", { dateStyle: "medium" }).format(date);
+  return new Intl.DateTimeFormat(intlLocale(), { dateStyle: "medium" }).format(date);
 }
 
 function formatBytes(bytes) {
   const size = Number(bytes) || 0;
-  if (size < 1024) return `${size} بايت`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} ك.ب`;
-  return `${(size / (1024 * 1024)).toFixed(1)} م.ب`;
+  if (size < 1024) return `${formatNumber(size)} ${t("unit.bytes")}`;
+  if (size < 1024 * 1024) return `${formatNumber(size / 1024, 1)} ${t("unit.kb")}`;
+  if (size < 1024 * 1024 * 1024) return `${formatNumber(size / (1024 * 1024), 1)} ${t("unit.mb")}`;
+  return `${formatNumber(size / (1024 * 1024 * 1024), 2)} ${t("unit.gb")}`;
 }
 
 function safeName(name) {
@@ -937,6 +1340,68 @@ function safeName(name) {
     .replace(/^-|-$/g, "")
     .slice(0, 80);
   return cleaned || "file";
+}
+
+function svgEl(tag, attrs) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
+  return node;
+}
+
+function gaugeSvg(percent, color) {
+  const radius = 46;
+  const circ = 2 * Math.PI * radius;
+  const length = (Math.max(0, Math.min(100, percent)) / 100) * circ;
+  const svg = svgEl("svg", { viewBox: "0 0 120 120", class: "gauge-svg", "aria-hidden": "true" });
+  svg.append(
+    svgEl("circle", { cx: "60", cy: "60", r: radius, fill: "none", stroke: "rgba(255,255,255,0.12)", "stroke-width": "10" }),
+    svgEl("circle", {
+      cx: "60",
+      cy: "60",
+      r: radius,
+      fill: "none",
+      stroke: color,
+      "stroke-width": "10",
+      "stroke-linecap": "round",
+      "stroke-dasharray": `${length} ${Math.max(0, circ - length)}`,
+      transform: "rotate(-90 60 60)",
+    }),
+  );
+  return svg;
+}
+
+function donutSvg(segments) {
+  const svg = svgEl("svg", { viewBox: "0 0 120 120", class: "chart-donut", "aria-hidden": "true" });
+  const radius = 42;
+  const circ = 2 * Math.PI * radius;
+  const total = segments.reduce((sum, row) => sum + row.count, 0);
+  svg.append(svgEl("circle", {
+    cx: "60",
+    cy: "60",
+    r: radius,
+    fill: "none",
+    stroke: "rgba(255,255,255,0.1)",
+    "stroke-width": "12",
+  }));
+  if (!total) return svg;
+  let offset = 0;
+  segments.forEach((row) => {
+    if (!row.count) return;
+    const length = (row.count / total) * circ;
+    svg.append(svgEl("circle", {
+      cx: "60",
+      cy: "60",
+      r: radius,
+      fill: "none",
+      stroke: row.color,
+      "stroke-width": "12",
+      "stroke-dasharray": `${length} ${Math.max(0, circ - length)}`,
+      "stroke-dashoffset": String(-offset),
+      transform: "rotate(-90 60 60)",
+    }));
+    offset += length;
+  });
+  return svg;
 }
 
 function el(tag, attrs = {}, children = []) {
