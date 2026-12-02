@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HTS">
+  <title>شركة HTS</title>
+  <path d="M32 3.2 55.2 16.2v23.6L32 60.8 8.8 39.8V16.2L32 3.2z" fill="#0c1728" stroke="#e4c56a" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M32 9.2 49.6 19v18.2L32 54.2 14.4 37.2V19L32 9.2z" fill="none" stroke="#1a6d78" stroke-width="1.15" stroke-linejoin="round"/>
+  <path d="M32 18.2 44.2 39.4H19.8L32 18.2z" fill="none" stroke="#2fbe90" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M32 21.7v7.1M41.1 37.1l-5.3-2.6M22.9 37.1l5.3-2.6" fill="none" stroke="#b7f3e2" stroke-width="1.25" stroke-linecap="round"/>
+  <circle cx="32" cy="18.2" r="2.9" fill="#67e8f9"/>
+  <circle cx="44.2" cy="39.4" r="2.9" fill="#67e8f9"/>
+  <circle cx="19.8" cy="39.4" r="2.9" fill="#34d399"/>
+  <circle cx="32" cy="30.7" r="5.1" fill="#0c1728" stroke="#e4c56a" stroke-width="1.55"/>
+  <circle cx="32" cy="30.7" r="2.15" fill="#f3d48a"/>
+  <path d="M23.4 45.4c2.7 2.5 5.6 3.7 8.6 3.7s5.9-1.2 8.6-3.7" fill="none" stroke="#e4c56a" stroke-width="1.45" stroke-linecap="round"/>
+</svg>
