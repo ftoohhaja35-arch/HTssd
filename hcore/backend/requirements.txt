@@ -1,0 +1,9 @@
+Django==5.2.20
+djangorestframework==3.16.1
+drf-spectacular==0.28.0
+PyJWT[crypto]==2.15.1
+django-environ==0.12.1
+django-cors-headers==4.9.0
+psycopg[binary]==3.3.9
+pytest==8.4.2
+pytest-django==4.14.0
