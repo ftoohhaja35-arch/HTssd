@@ -7,6 +7,7 @@ import pytest
 
 from apps.core.tests.conftest import add_member, as_tenant, login
 from apps.h_manage.models import Expense
+from apps.h_manage.reports import _prepare
 
 
 def _owner(api, world):
@@ -106,3 +107,31 @@ def test_beneficiary_alert_hides_the_name_and_pdf_is_a_review_copy(api, world):
     assert b"Powered by HTS" in pdf.content
     assert b"human review required" in pdf.content
     assert "اسم سري للتنبيه".encode() not in pdf.content
+
+
+@pytest.mark.django_db
+def test_emergency_pdf_draws_latin_digits_and_arabic(api, world):
+    """Latin used to vanish because the whole page was Noto Sans Arabic, which has no Latin letters."""
+    _owner(api, world)
+    created = api.post(
+        "/api/v1/manage/projects/",
+        {"code": "WASH-01", "name": "المياه في القضارف", "status": "active"},
+        format="json",
+    )
+    assert created.status_code == 201, created.content
+    pdf = api.get("/api/v1/manage/emergency-report.pdf")
+    assert pdf.status_code == 200
+    assert b"NotoSans-Bold" in pdf.content
+    assert b"NotoSansArabic" in pdf.content
+    # These strings are in the page content, not only in metadata. Missing glyphs were stored as nulls.
+    assert b"(Emergency snapshot" in pdf.content
+    assert b"human review required)" in pdf.content
+    assert b"(Active projects: 1" in pdf.content
+    assert b"(WASH-01" in pdf.content
+    assert b"(H-CORE)" in pdf.content
+    assert b"(Powered by HTS" in pdf.content
+    shaped = _prepare("المياه في القضارف")
+    assert any("\u0600" <= ch <= "\u06FF" or "\uFE70" <= ch <= "\uFEFF" for ch in shaped)
+    for ch in shaped:
+        if ord(ch) > 255:
+            assert f"<{ord(ch):04X}>".encode() in pdf.content

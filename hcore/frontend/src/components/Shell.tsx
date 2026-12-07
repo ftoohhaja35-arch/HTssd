@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { Button } from "@/components/ui";
+import { BrandMark, Button } from "@/components/ui";
 import { api, loadSession, loadTenant, logout, saveTenant } from "@/lib/api";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -98,44 +98,45 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
   const moreLinks = links.filter((item) => !mobileLinks.includes(item));
 
   const onPlatform = path.endsWith("/platform");
+  const current = (href: string) => path === href || (href !== `/${locale}/app` && path.startsWith(href));
 
   return (
     <TenantContext.Provider value={tenantId}>
-    <div className="min-h-screen" style={{ ["--accent" as string]: accent }}>
-      <header className="bg-navy text-white">
-        <div className="mx-auto flex max-w-page items-center gap-3 px-4 py-3">
-          <span className="text-lg font-semibold tracking-wide">H-CORE</span>
+    <div className="app-shell relative" style={{ ["--accent" as string]: accent }}>
+      <header className="app-header relative z-10">
+        <div className="mx-auto flex max-w-page items-center gap-3 px-3 py-2.5 sm:px-4">
+          <BrandMark onDark />
           {org ? (
-            <span className="truncate text-sm text-white/80">
+            <span className="min-w-0 flex-1 truncate text-sm text-white/85">
               <bdi>{org.name}</bdi>
             </span>
-          ) : null}
-          <div className="ms-auto flex items-center gap-2 text-sm">
-            <Link className="min-h-11 inline-flex items-center px-2" href={path.replace(/^\/(ar|en)/, `/${other}`)}>
+          ) : <span className="flex-1" />}
+          <div className="flex shrink-0 items-center gap-1 text-sm">
+            <Link className="inline-flex min-h-11 items-center rounded-full px-2.5 text-white/90" href={path.replace(/^\/(ar|en)/, `/${other}`)}>
               {other === "ar" ? "عربي" : "EN"}
             </Link>
-            <button type="button" className="min-h-11 px-2" onClick={signOut}>
+            <button type="button" className="min-h-11 rounded-full px-2.5 text-white/90" onClick={signOut}>
               {t(locale, "logout")}
             </button>
           </div>
         </div>
       </header>
-      <div className="h-[3px]" style={{ background: accent }} />
-      <div className="mx-auto flex max-w-page">
-        <aside className="hidden w-[248px] shrink-0 border-s border-line bg-white lg:block">
-          <nav className="flex flex-col p-3">
+      <div className="relative z-10 h-1" style={{ background: accent }} aria-hidden="true" />
+      <div className="relative z-10 mx-auto flex max-w-page">
+        <aside className="app-sidebar hidden w-[248px] shrink-0 lg:block">
+          <nav className="flex flex-col gap-1 p-3">
             {links.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${path === item.href || (item.href !== `/${locale}/app` && path.startsWith(item.href)) ? "bg-teal-50 text-teal" : "text-navy"}`}
+                className={`min-h-11 rounded-xl px-3 py-2 text-sm font-semibold ${current(item.href) ? "bg-teal-50 text-teal" : "text-navy"}`}
               >
                 {item.label}
               </Link>
             ))}
           </nav>
         </aside>
-        <main className="min-w-0 flex-1 px-4 py-4 pb-24 lg:pb-6">
+        <main className="min-w-0 flex-1 px-4 py-5 pb-28 lg:pb-8">
           {error ? <p className="mb-3 text-sm text-danger">{error}</p> : null}
           {!tenantId && me && !onPlatform ? (
             <section className="space-y-3">
@@ -146,7 +147,7 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
                   key={row.tenant_id}
                   type="button"
                   onClick={() => choose(row.tenant_id)}
-                  className="flex min-h-11 w-full items-center justify-between rounded-xl border border-line bg-white px-4 py-3 text-start"
+                  className="flex min-h-11 w-full items-center justify-between rounded-2xl border border-line bg-white px-4 py-3 text-start shadow-[0_10px_30px_rgba(15,23,42,0.05)]"
                 >
                   <span>
                     <bdi className="font-semibold">{row.name}</bdi>
@@ -164,22 +165,30 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
           )}
         </main>
       </div>
-      <footer className="hidden items-center justify-between px-4 py-3 text-xs text-muted lg:flex">
+      <footer className="relative z-10 hidden items-center justify-between px-4 py-3 text-xs text-muted lg:flex">
         <span>{t(locale, "powered")}</span>
         <a href="https://htssd.dpdns.org">htssd.dpdns.org</a>
       </footer>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white lg:hidden">
-        {mobileLinks.map((item) => (
-          <Link key={item.href} href={item.href} className="flex min-h-11 items-center justify-center px-1 text-center text-xs font-semibold text-navy">
-            {item.label}
-          </Link>
-        ))}
-        <button type="button" className="min-h-11 text-xs font-semibold text-navy" onClick={() => setMore((value) => !value)}>
-          {t(locale, "more")}
-        </button>
+      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 shadow-[0_-8px_24px_rgba(15,23,42,0.06)] lg:hidden">
+        <div className="grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+          {mobileLinks.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex min-h-14 flex-col items-center justify-center px-1 text-center text-[11px] font-semibold leading-tight ${current(item.href) ? "text-teal" : "text-navy"}`}
+            >
+              <span className={`mb-1 h-0.5 w-5 rounded-full ${current(item.href) ? "bg-teal" : "bg-transparent"}`} />
+              <span className="line-clamp-2">{item.label}</span>
+            </Link>
+          ))}
+          <button type="button" className="flex min-h-14 flex-col items-center justify-center text-[11px] font-semibold leading-tight text-navy" onClick={() => setMore((value) => !value)}>
+            <span className="mb-1 h-0.5 w-5 bg-transparent" />
+            {t(locale, "more")}
+          </button>
+        </div>
       </nav>
       {more ? (
-        <div className="fixed inset-x-3 bottom-16 z-30 rounded-xl border border-line bg-white p-3 shadow-lg lg:hidden">
+        <div className="fixed inset-x-3 bottom-20 z-30 rounded-2xl border border-line bg-white p-3 shadow-[0_16px_40px_rgba(15,23,42,0.12)] lg:hidden">
           {moreLinks.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setMore(false)} className="block min-h-11 py-2 text-sm font-semibold text-navy">
               {item.label}

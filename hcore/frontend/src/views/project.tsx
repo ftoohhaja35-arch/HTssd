@@ -4,8 +4,9 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useTenant } from "@/components/Shell";
-import { Button, Card, ErrorNote, Field, inputClass } from "@/components/ui";
+import { Button, Card, ErrorNote, Field, inputClass, Num } from "@/components/ui";
 import { api, apiBase, loadSession } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 
 type Tab = "overview" | "activities" | "beneficiaries" | "budget" | "files" | "team";
@@ -120,7 +121,7 @@ export function ProjectScreen({ locale }: { locale: Locale }) {
       {tab === "overview" ? (
         <Card>
           <p>{project.status}</p>
-          <p className="text-sm text-muted">{project.start_date || "—"} → {project.end_date || "—"}</p>
+          <p className="text-sm text-muted"><Num>{project.start_date || "—"} → {project.end_date || "—"}</Num></p>
         </Card>
       ) : null}
       {tab === "activities" ? (
@@ -135,7 +136,7 @@ export function ProjectScreen({ locale }: { locale: Locale }) {
           {activities.map((row) => (
             <Card key={row.id} className={row.status === "delayed" ? "border-warn" : ""}>
               <p className="font-semibold"><bdi>{row.code}</bdi> · {row.title}</p>
-              <p className="text-sm text-muted">{row.status} · {row.progress_pct}%</p>
+              <p className="text-sm text-muted">{row.status} · <Num>{row.progress_pct}%</Num></p>
             </Card>
           ))}
         </div>
@@ -153,7 +154,12 @@ export function ProjectScreen({ locale }: { locale: Locale }) {
           {lines.map((row) => (
             <Card key={row.code}>
               <p className="font-semibold"><bdi>{row.code}</bdi></p>
-              <p className="text-sm">{row.spent_approved} / {row.budgeted} · {locale === "ar" ? "المتبقي" : "left"} {row.remaining}</p>
+              <p className="text-sm">
+                <Num>{formatMoney(row.spent_approved, locale)} / {formatMoney(row.budgeted, locale)}</Num>
+                {" · "}
+                {locale === "ar" ? "المتبقي" : "left"}{" "}
+                <Num>{formatMoney(row.remaining, locale)}</Num>
+              </p>
             </Card>
           ))}
         </div>

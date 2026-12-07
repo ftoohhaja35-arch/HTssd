@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { Button, ErrorNote, Field, inputClass } from "@/components/ui";
+import { BrandMark, Button, ErrorNote, Field, inputClass } from "@/components/ui";
 import { apiBase, authProvider, login } from "@/lib/api";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -37,11 +37,17 @@ export function LoginScreen({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-8">
-        <p className="text-center text-3xl font-semibold text-navy">H-CORE</p>
-        <p className="mb-6 text-center text-sm text-teal">{t(locale, "tagline")}</p>
-        <form className="space-y-3 rounded-xl border border-line bg-white p-4" onSubmit={submit}>
+    <div className="login-shell relative flex min-h-screen flex-col">
+      <header className="relative z-10 flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
+        <BrandMark onDark />
+        <Link className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-3 text-sm font-semibold text-white ring-1 ring-white/25" href={`/${other}/login`}>
+          {other === "ar" ? "العربية" : "English"}
+        </Link>
+      </header>
+      <main className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6">
+        <p className="text-center text-3xl font-semibold tracking-wide text-white">H-CORE</p>
+        <p className="mb-6 text-center text-sm text-teal-100">{t(locale, "tagline")}</p>
+        <form className="glass-card space-y-3 rounded-2xl p-5 text-ink" onSubmit={submit}>
           <ErrorNote message={error} />
           {authProvider() === "supabase" ? <ErrorNote message={t(locale, "supabasePending")} /> : null}
           <Field label={t(locale, "email")}>
@@ -65,14 +71,11 @@ export function LoginScreen({ locale }: { locale: Locale }) {
           <Button type="submit" block>{t(locale, "signIn")}</Button>
           <p className="text-xs text-muted">{t(locale, "noAccount")}</p>
         </form>
-        <p className="mt-4 text-center text-sm">
-          <Link className="inline-flex min-h-11 items-center px-3" href={`/${other}/login`}>{other === "ar" ? "العربية" : "English"}</Link>
-        </p>
-        <p className="mt-2 text-center text-xs text-muted">{server}</p>
+        <p className="mt-4 text-center text-xs text-white/80">{server}</p>
       </main>
-      <footer className="px-4 py-4 text-center text-xs text-muted">
+      <footer className="relative z-10 px-4 py-5 text-center text-xs text-white/80">
         <p>{t(locale, "powered")}</p>
-        <p>{t(locale, "company")}</p>
+        <p className="mt-1">{t(locale, "company")}</p>
       </footer>
     </div>
   );
