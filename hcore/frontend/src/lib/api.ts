@@ -69,20 +69,25 @@ export async function api<T>(path: string, options: Options = {}, retry = true):
   if (session?.access) headers.Authorization = `Bearer ${session.access}`;
   if (options.tenant) headers["X-Tenant-ID"] = options.tenant;
   if (options.locale === "en") headers["Accept-Language"] = "en";
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   let response: Response;
   try {
     if (options.form) {
-      response = await fetch(`${apiBase()}${path}`, { method: options.method || "POST", headers, body: options.form });
+      response = await fetch(`${apiBase()}${path}`, { method: options.method || "POST", headers, body: options.form, signal: controller.signal });
     } else {
       if (options.body !== undefined) headers["Content-Type"] = "application/json";
       response = await fetch(`${apiBase()}${path}`, {
         method: options.method || (options.body !== undefined ? "POST" : "GET"),
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        signal: controller.signal,
       });
     }
   } catch {
     throw new ApiError(0, { error: { code: "OFFLINE", message: "" } });
+  } finally {
+    clearTimeout(timer);
   }
   if (response.status === 401 && retry && options.auth !== false && session?.refresh) {
     const renewed = await refresh(session.refresh);

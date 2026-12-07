@@ -66,7 +66,7 @@ export function LoginScreen({ locale }: { locale: Locale }) {
           <p className="text-xs text-muted">{t(locale, "noAccount")}</p>
         </form>
         <p className="mt-4 text-center text-sm">
-          <Link href={`/${other}/login`}>{other === "ar" ? "العربية" : "English"}</Link>
+          <Link className="inline-flex min-h-11 items-center px-3" href={`/${other}/login`}>{other === "ar" ? "العربية" : "English"}</Link>
         </p>
         <p className="mt-2 text-center text-xs text-muted">{server}</p>
       </main>

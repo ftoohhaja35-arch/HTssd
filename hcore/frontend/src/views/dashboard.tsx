@@ -26,7 +26,7 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
     if (!tenant) return;
     api<Dash>("/api/v1/manage/dashboard/", { tenant, locale })
       .then(setData)
-      .catch((err: Error) => setError(err.message));
+      .catch((err: Error) => setError(err.message || t(locale, "offline")));
   }, [tenant, locale]);
 
   if (error) return <p className="text-danger">{error}</p>;

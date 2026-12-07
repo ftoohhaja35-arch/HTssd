@@ -1,0 +1,44 @@
+# NOT ACTIVE. GitHub only runs workflows stored at the repository root
+# `.github/workflows/`. This copy lives under hcore/ so it cannot start by
+# itself and cannot change GitHub Pages.
+#
+# Enabling it means adding a new file outside hcore/. Do that only after the
+# founder accepts it. The job runs tests. It does not deploy and it does not
+# touch the company site.
+name: H-CORE tests
+
+on:
+  pull_request:
+    paths:
+      - "hcore/**"
+  push:
+    paths:
+      - "hcore/**"
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hcore/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hcore/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
