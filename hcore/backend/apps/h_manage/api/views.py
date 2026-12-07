@@ -11,7 +11,7 @@ from apps.core.api.views import _idempotent
 from apps.core.models import StoredFile
 from apps.core.permissions import Requires, TenantAccess
 from apps.core.services.files import store_upload
-from apps.h_manage import reports, services
+from apps.h_manage import alerts, reports, services
 from apps.h_manage.models import Activity, Beneficiary, Budget, Donor, Expense, Project, ProjectBeneficiary, Staff, Team
 from shared.errors import HcoreError
 from shared.pagination import cursor_page
@@ -103,6 +103,26 @@ def _expense(row):
         "submitted_by_id": str(row.submitted_by_id) if row.submitted_by_id else None,
         "approved_by_id": str(row.approved_by_id) if row.approved_by_id else None,
     }
+
+
+class AlertListView(ManageView):
+    """Read-only. Every alert asks for a person to review. Nothing is changed."""
+
+    read_permission = "reports.read"
+
+    def get(self, request):
+        rows = alerts.collect_alerts(tenant=request.tenant, permissions=request.permissions)
+        return Response({"results": rows, "requires_human_review": True, "auto_action": "none"})
+
+
+class EmergencyReportView(ManageView):
+    read_permission = "reports.read"
+
+    def get(self, request):
+        payload = reports.emergency_report_pdf(tenant=request.tenant, actor_id=request.user.id)
+        response = HttpResponse(payload, content_type="application/pdf")
+        response["Content-Disposition"] = 'attachment; filename="hcore-emergency-snapshot.pdf"'
+        return response
 
 
 class DashboardView(ManageView):

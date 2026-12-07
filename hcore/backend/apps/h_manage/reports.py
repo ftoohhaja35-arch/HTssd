@@ -106,6 +106,77 @@ def donor_report_pdf(*, tenant, actor_id, project_id) -> bytes:
     return buffer.getvalue()
 
 
+def emergency_report_pdf(*, tenant, actor_id) -> bytes:
+    """Operational snapshot. Not a decision, and not a timed guarantee."""
+    projects = list(Project.objects.unscoped().filter(tenant=tenant, status="active").order_by("code"))
+    delayed = Activity.objects.unscoped().filter(tenant=tenant, status="delayed").count()
+    open_late = Activity.objects.unscoped().filter(tenant=tenant).exclude(status__in=["completed", "cancelled"])
+    enrolled = ProjectBeneficiary.objects.unscoped().filter(tenant=tenant, status="enrolled").count()
+    buffer = io.BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4, pageCompression=0)
+    pdf.setTitle("Powered by HTS")
+    pdf.setSubject("human review required")
+    pdf.setAuthor("H-CORE")
+    width, height = A4
+    pdf.setFillColorRGB(0.043, 0.122, 0.227)
+    pdf.rect(0, height - 36, width, 36, fill=1, stroke=0)
+    pdf.setFillColorRGB(1, 1, 1)
+    pdf.setFont("NotoArabic-Bold", 14)
+    pdf.drawString(40, height - 24, "H-CORE")
+    pdf.setFillColorRGB(0.043, 0.122, 0.227)
+    y = height - 64
+    pdf.setFont("NotoArabic-Bold", 14)
+    pdf.drawString(40, y, "Emergency snapshot — human review required")
+    y -= 18
+    pdf.setFont("NotoArabic", 10)
+    pdf.drawString(40, y, "This file is not an automatic decision. No fixed delivery time is promised.")
+    y -= 16
+    pdf.drawString(40, y, f"Generated: {timezone_now()}")
+    y -= 22
+    pdf.setFont("NotoArabic", 11)
+    pdf.drawString(40, y, f"Active projects: {len(projects)}    Delayed activities: {delayed}    Beneficiaries enrolled (count only): {enrolled}")
+    y -= 22
+    pdf.setFont("NotoArabic-Bold", 12)
+    pdf.drawString(40, y, "Active projects")
+    y -= 16
+    pdf.setFont("NotoArabic", 10)
+    if not projects:
+        pdf.drawString(40, y, "None")
+        y -= 14
+    for project in projects:
+        if y < 72:
+            pdf.showPage()
+            y = height - 48
+            pdf.setFont("NotoArabic", 10)
+        late = open_late.filter(project=project, planned_end__lt=timezone_today()).count()
+        pdf.drawString(40, y, f"{project.code}  {project.status}  past-plan activities: {late}")
+        pdf.drawRightString(width - 40, y, _shape(project.name)[:70])
+        y -= 14
+    pdf.setFont("NotoArabic", 9)
+    pdf.setFillColorRGB(0.39, 0.45, 0.55)
+    pdf.drawString(40, 32, "Powered by HTS · H-CORE")
+    pdf.save()
+    record(
+        tenant_id=tenant.id,
+        actor_user_id=actor_id,
+        action="EXPORT",
+        table_name="emergency_reports",
+        record_id=str(tenant.id),
+        new={"format": "pdf", "active_projects": len(projects)},
+    )
+    return buffer.getvalue()
+
+
+def timezone_today():
+    from django.utils import timezone
+    return timezone.localdate()
+
+
+def timezone_now():
+    from django.utils import timezone
+    return timezone.now().isoformat(timespec="seconds")
+
+
 def _workbook(headers, rows) -> bytes:
     book = Workbook()
     sheet = book.active

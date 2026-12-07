@@ -4,6 +4,8 @@ from apps.h_manage.api import views
 
 urlpatterns = [
     path("dashboard/", views.DashboardView.as_view(), name="manage-dashboard"),
+    path("alerts/", views.AlertListView.as_view(), name="alerts"),
+    path("emergency-report.pdf", views.EmergencyReportView.as_view(), name="emergency-report"),
     path("donors/", views.DonorListView.as_view(), name="donors"),
     path("donors/<uuid:donor_id>/", views.DonorDetailView.as_view(), name="donor"),
     path("projects/", views.ProjectListView.as_view(), name="projects"),

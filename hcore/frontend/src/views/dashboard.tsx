@@ -21,12 +21,19 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
   const tenant = useTenant();
   const [data, setData] = useState<Dash | null>(null);
   const [error, setError] = useState("");
+  const [alerts, setAlerts] = useState<{ rule_id: string; severity: string; explanation_ar: string; explanation_en: string }[]>([]);
 
   useEffect(() => {
     if (!tenant) return;
     api<Dash>("/api/v1/manage/dashboard/", { tenant, locale })
       .then(setData)
       .catch((err: Error) => setError(err.message || t(locale, "offline")));
+    api<{ results: { rule_id: string; severity: string; explanation_ar: string; explanation_en: string }[] }>(
+      "/api/v1/manage/alerts/",
+      { tenant, locale },
+    )
+      .then((payload) => setAlerts(payload.results))
+      .catch(() => setAlerts([]));
   }, [tenant, locale]);
 
   if (error) return <p className="text-danger">{error}</p>;
@@ -48,6 +55,20 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
           </Card>
         ))}
       </div>
+      {alerts.length > 0 ? (
+        <Card>
+          <h2 className="font-semibold text-navy">{locale === "ar" ? "تنبيهات تحتاج مراجعة" : "Alerts need a person to review"}</h2>
+          <ul className="mt-2 space-y-2 text-sm">
+            {alerts.map((row, index) => (
+              <li key={`${row.rule_id}-${index}`} className={row.severity === "critical" ? "text-danger" : "text-warn"}>
+                <span className="font-semibold">{row.rule_id}</span>
+                {" · "}
+                {locale === "ar" ? row.explanation_ar : row.explanation_en}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       {data.activities_needing_attention.length > 0 ? (
         <Card>
           <h2 className="font-semibold text-navy">{t(locale, "delayed")}</h2>

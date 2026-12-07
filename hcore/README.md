@@ -12,6 +12,7 @@
 - `docs/HTS-DOC-10_QA_Report_v1.0.md` تقرير الجودة
 - `docs/HTS-DOC-11_Deployment_Plan_v1.0.md` خطة نشر فقط، بلا تنفيذ
 - `docs/HTS-DOC-12_Pilot_Program_v1.0.md` تجربة مؤسسة واحدة لمدة 3 أشهر
+- `docs/INDEX.md` فهرس DOC-07 حتى DOC-16
 
 ## ماذا يعمل على اللابتوب
 
@@ -103,7 +104,7 @@ source .venv/bin/activate   # أو .\.venv\Scripts\Activate.ps1
 pytest -q
 ```
 
-النتيجة الحالية للمجموعة كلها: **32 passed, 0 failed**.
+النتيجة الحالية للمجموعة كلها: **34 passed, 0 failed**.
 
 اختبارات عزل قاعدة البيانات المعتمدة (52 اختباراً) تحتاج PostgreSQL محلي فارغ. لا تشغّلها على Supabase:
 
