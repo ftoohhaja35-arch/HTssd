@@ -479,7 +479,7 @@ def test_dashboard_lists_core_as_available_and_h_manage_as_not_built(api, world)
     assert dashboard.status_code == 200
     modules = {row["code"]: row for row in dashboard.json()["modules"]}
     assert modules["core"]["available"] is True
-    assert modules["h_manage"]["available"] is False
+    assert modules["h_manage"]["available"] is True
     assert modules["h_manage"]["catalog_status"] == "active"
     assert dashboard.json()["counts"]["members_active"] == 1
     assert "recent_audit" in dashboard.json()

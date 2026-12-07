@@ -33,6 +33,13 @@ MESSAGES = {
         "file_size": "حجم الملف يجب أن يكون بين 1 بايت و 10 ميغابايت.",
         "file_signature": "محتوى الملف لا يطابق نوعه.",
         "quota": "تم بلوغ حصة التخزين للباقة.",
+        "plan_projects": "تم بلوغ حد باقتك من المشاريع.",
+        "consent": "لا تُحفظ الموافقة دون تاريخها.",
+        "enroll": "لا تُسجل خدمة لمستفيد غير مسجل في المشروع.",
+        "closed": "الموازنة المغلقة لا تُعدَّل.",
+        "transition": "انتقال الحالة غير مسموح.",
+        "immutable": "المصروف المعتمد غير قابل للتعديل.",
+        "sod": "من قدّم المصروف لا يمكنه اعتماده.",
     },
     "en": {
         "auth_invalid": "The email or password is incorrect.",
@@ -61,6 +68,13 @@ MESSAGES = {
         "file_size": "Files must be between 1 byte and 10 MB.",
         "file_signature": "The file contents do not match its type.",
         "quota": "The plan storage quota has been reached.",
+        "plan_projects": "The plan limit for projects has been reached.",
+        "consent": "Consent cannot be saved without its date.",
+        "enroll": "A service can be recorded only for a beneficiary enrolled in the project.",
+        "closed": "A closed budget cannot be changed.",
+        "transition": "That status change is not allowed.",
+        "immutable": "An approved expense cannot be changed.",
+        "sod": "The person who submitted an expense cannot approve it.",
     },
 }
 

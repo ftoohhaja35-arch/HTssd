@@ -100,7 +100,7 @@ ROLE_PERMISSIONS = {
 }
 
 # Screens that exist in this Core Platform release. H-Manage is catalogued but not built.
-RELEASE_MODULES = {"core"}
+RELEASE_MODULES = {"core", "h_manage"}
 
 
 def seed_catalog() -> None:

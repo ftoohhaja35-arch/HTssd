@@ -81,14 +81,21 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
   const org = tenants.find((row) => row.tenant_id === tenantId);
   const can = (code: string) => permissions.includes(code);
   const links = [
-    { href: `/${locale}/app`, label: t(locale, "dashboard"), show: true },
-    { href: `/${locale}/app/members`, label: t(locale, "members"), show: can("members.read") },
-    { href: `/${locale}/app/files`, label: t(locale, "files"), show: can("files.read") },
-    { href: `/${locale}/app/notifications`, label: t(locale, "notifications"), show: true },
-    { href: `/${locale}/app/audit`, label: t(locale, "audit"), show: can("audit.read") },
-    { href: `/${locale}/app/settings`, label: t(locale, "settings"), show: true },
-    { href: `/${locale}/app/platform`, label: t(locale, "platform"), show: Boolean(me?.is_platform_admin) },
+    { href: `/${locale}/app`, label: t(locale, "dashboard"), show: true, mobile: true },
+    { href: `/${locale}/app/projects`, label: t(locale, "projects"), show: can("projects.read"), mobile: true },
+    { href: `/${locale}/app/beneficiaries`, label: t(locale, "beneficiaries"), show: can("beneficiaries.read"), mobile: true },
+    { href: `/${locale}/app/finance`, label: t(locale, "finance"), show: can("budgets.read") || can("expenses.read"), mobile: true },
+    { href: `/${locale}/app/staff`, label: t(locale, "staffTeams"), show: can("staff.read") || can("teams.read"), mobile: false },
+    { href: `/${locale}/app/reports`, label: t(locale, "reports"), show: can("reports.read"), mobile: false },
+    { href: `/${locale}/app/files`, label: t(locale, "files"), show: can("files.read"), mobile: false },
+    { href: `/${locale}/app/members`, label: t(locale, "members"), show: can("members.read"), mobile: false },
+    { href: `/${locale}/app/notifications`, label: t(locale, "notifications"), show: true, mobile: false },
+    { href: `/${locale}/app/audit`, label: t(locale, "audit"), show: can("audit.read"), mobile: false },
+    { href: `/${locale}/app/settings`, label: t(locale, "organization"), show: true, mobile: false },
+    { href: `/${locale}/app/platform`, label: t(locale, "platform"), show: Boolean(me?.is_platform_admin), mobile: false },
   ].filter((item) => item.show);
+  const mobileLinks = links.filter((item) => item.mobile).slice(0, 4);
+  const moreLinks = links.filter((item) => !mobileLinks.includes(item));
 
   const onPlatform = path.endsWith("/platform");
 
@@ -121,7 +128,7 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
               <Link
                 key={item.href}
                 href={item.href}
-                className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${path === item.href ? "bg-teal-50 text-teal" : "text-navy"}`}
+                className={`min-h-11 rounded-md px-3 py-2 text-sm font-semibold ${path === item.href || (item.href !== `/${locale}/app` && path.startsWith(item.href)) ? "bg-teal-50 text-teal" : "text-navy"}`}
               >
                 {item.label}
               </Link>
@@ -162,7 +169,7 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
         <a href="https://htssd.dpdns.org">htssd.dpdns.org</a>
       </footer>
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-white lg:hidden">
-        {links.slice(0, 4).map((item) => (
+        {mobileLinks.map((item) => (
           <Link key={item.href} href={item.href} className="flex min-h-11 items-center justify-center px-1 text-center text-xs font-semibold text-navy">
             {item.label}
           </Link>
@@ -173,7 +180,7 @@ export function Shell({ locale, children }: { locale: Locale; children: React.Re
       </nav>
       {more ? (
         <div className="fixed inset-x-3 bottom-16 z-30 rounded-xl border border-line bg-white p-3 shadow-lg lg:hidden">
-          {links.slice(4).map((item) => (
+          {moreLinks.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setMore(false)} className="block min-h-11 py-2 text-sm font-semibold text-navy">
               {item.label}
             </Link>

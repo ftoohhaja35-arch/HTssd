@@ -1,10 +1,14 @@
 # H-CORE Core Platform
 
-منصة **H-CORE** من **HTS – Humanitarian Tech Solutions**. هذا المجلد هو إصدار المنصة الأساسية فقط (PROMPT 07). وحدة **H-Manage** (المشاريع والأنشطة والمستفيدون والمالية) غير مبنية هنا.
+منصة **H-CORE** من **HTS – Humanitarian Tech Solutions**، ومعها وحدة **H-Manage** (المشاريع والأنشطة والمستفيدون والموظفون والموازنة والمصروفات والتقارير).
 
 المجلد مستقل عن بوابة الشركة `htssd.dpdns.org`. لا تغيّر الملفات خارج `hcore/`.
 
-الحالة: **مسودة بانتظار اعتماد المؤسس – Pending Founder Approval** (2026-12-07). التفاصيل والنتائج في `docs/HTS-DOC-07_Core_Platform_v1.0.md`.
+الحالة: **مسودة بانتظار اعتماد المؤسس – Pending Founder Approval** (2026-12-07).
+
+- `docs/HTS-DOC-07_Core_Platform_v1.0.md` المنصة الأساسية
+- `docs/HTS-DOC-08_H-Manage_v1.0.md` وحدة التشغيل
+- `docs/HTS-DOC-09_Security_Review_v1.0.md` المراجعة الأمنية (نجاح الاختبارات لا يعني حصانة كاملة)
 
 ## ماذا يعمل على اللابتوب
 
@@ -95,7 +99,7 @@ source .venv/bin/activate   # أو .\.venv\Scripts\Activate.ps1
 pytest -q
 ```
 
-النتيجة عند البناء: **17 passed**.
+النتيجة الحالية للمجموعة كلها: **30 passed, 0 failed** (17 للمنصة الأساسية، 5 لـ H-Manage، 8 لفحوصات الوصول).
 
 اختبارات عزل قاعدة البيانات المعتمدة (52 اختباراً) تحتاج PostgreSQL محلي فارغ. لا تشغّلها على Supabase:
 

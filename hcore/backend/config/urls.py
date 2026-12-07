@@ -25,4 +25,5 @@ urlpatterns = [
     path("api/v1/schema/", PublicSchemaView.as_view(), name="schema"),
     path("api/v1/docs/", PublicDocsView.as_view(url_name="schema"), name="docs"),
     path("api/v1/", include("apps.core.api.urls")),
+    path("api/v1/manage/", include("apps.h_manage.api.urls")),
 ]

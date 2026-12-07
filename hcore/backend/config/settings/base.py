@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "drf_spectacular",
     "apps.core.apps.CoreConfig",
+    "apps.h_manage.apps.HManageConfig",
 ]
 
 MIDDLEWARE = [
@@ -38,6 +39,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.core.middleware.TenantContextMiddleware",
+    "apps.core.middleware.ApiRateLimitMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -114,6 +116,11 @@ ACCESS_TOKEN_MINUTES = 60
 REFRESH_TOKEN_DAYS = 7
 LOGIN_MAX_FAILURES = 5
 LOGIN_WINDOW_SECONDS = 900
+API_RATE_LIMIT = 120
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
 
 CACHES = {
     "default": {
