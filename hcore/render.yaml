@@ -1,0 +1,45 @@
+# H-CORE API on Render's free web service.
+# Point the Blueprint at this file (Blueprint Path: hcore/render.yaml).
+# Do not add a root render.yaml: the company site stays on GitHub Pages.
+# Free plan note: preDeployCommand is paid-only, so migrate runs in scripts/start_api.sh.
+services:
+  - type: web
+    name: hcore-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: Root
+    rootDir: hcore/backend
+    buildCommand: pip install -r requirements-prod.txt
+    startCommand: sh scripts/start_api.sh
+    healthCheckPath: /api/v1/health/
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: production
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSLMODE
+        value: require
+      - key: DATABASE_CONN_MAX_AGE
+        value: "0"
+      - key: HCORE_DB_SCHEMA
+        value: hcore
+      - key: AUTH_PROVIDER
+        value: local
+      - key: STORAGE_PROVIDER
+        value: local
+      - key: HCORE_DB_ROLE
+        value: ""
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false

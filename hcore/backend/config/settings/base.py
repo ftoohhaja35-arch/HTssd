@@ -4,6 +4,8 @@ from pathlib import Path
 
 import environ
 
+from config.postgres import configure_postgres, env_csv, load_schema_name
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 env = environ.Env(DEBUG=(bool, False))
@@ -13,7 +15,8 @@ if env_file.exists():
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", default="dev-only-hcore-not-for-production")
 DEBUG = False
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
+ALLOWED_HOSTS = env_csv("ALLOWED_HOSTS", ["localhost", "127.0.0.1"])
+HCORE_DB_SCHEMA = load_schema_name()
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -62,9 +65,11 @@ TEMPLATES = [
 ]
 
 DATABASES = {
-    "default": env.db(
-        "DATABASE_URL",
-        default="sqlite:///" + str(BASE_DIR / "db.sqlite3"),
+    "default": configure_postgres(
+        env.db(
+            "DATABASE_URL",
+            default="sqlite:///" + str(BASE_DIR / "db.sqlite3"),
+        )
     )
 }
 
@@ -81,9 +86,9 @@ MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CORS_ALLOWED_ORIGINS = env.list(
+CORS_ALLOWED_ORIGINS = env_csv(
     "CORS_ALLOWED_ORIGINS",
-    default=["http://localhost:3000", "http://127.0.0.1:3000"],
+    ["http://localhost:3000", "http://127.0.0.1:3000"],
 )
 from corsheaders.defaults import default_headers
 
@@ -109,7 +114,15 @@ SUPABASE_URL = env("SUPABASE_URL", default="")
 SUPABASE_JWT_AUDIENCE = env("SUPABASE_JWT_AUDIENCE", default="authenticated")
 SUPABASE_JWT_SECRET = env("SUPABASE_JWT_SECRET", default="")
 STORAGE_PROVIDER = env("STORAGE_PROVIDER", default="local")
-# Empty until the founder approves P-03. "authenticated" enables the RLS role switch.
+# S3-compatible Supabase Storage. Empty unless STORAGE_PROVIDER=supabase.
+# The access key can read every bucket in the project; the app only uses this bucket.
+SUPABASE_S3_ENDPOINT = env("SUPABASE_S3_ENDPOINT", default="")
+SUPABASE_S3_REGION = env("SUPABASE_S3_REGION", default="")
+SUPABASE_S3_ACCESS_KEY_ID = env("SUPABASE_S3_ACCESS_KEY_ID", default="")
+SUPABASE_S3_SECRET_ACCESS_KEY = env("SUPABASE_S3_SECRET_ACCESS_KEY", default="")
+SUPABASE_S3_BUCKET = env("SUPABASE_S3_BUCKET", default="hcore-files")
+# Must stay empty on hts-portal. anon/authenticated have no access to schema hcore,
+# and the Django tables are not the RLS schema in hcore/database/.
 HCORE_DB_ROLE = env("HCORE_DB_ROLE", default="")
 
 ACCESS_TOKEN_MINUTES = 60

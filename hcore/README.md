@@ -10,7 +10,7 @@
 - `docs/HTS-DOC-08_H-Manage_v1.0.md` وحدة التشغيل
 - `docs/HTS-DOC-09_Security_Review_v1.0.md` المراجعة الأمنية (نجاح الاختبارات لا يعني حصانة كاملة)
 - `docs/HTS-DOC-10_QA_Report_v1.0.md` تقرير الجودة
-- `docs/HTS-DOC-11_Deployment_Plan_v1.0.md` خطة نشر فقط، بلا تنفيذ
+- `docs/HTS-DOC-11_Deployment_Plan_v1.1.md` خطة النشر المعتمدة: مخطط `hcore` على مشروع `hts-portal`، وAPI على Render، والواجهة على Vercel
 - `docs/HTS-DOC-12_Pilot_Program_v1.0.md` تجربة مؤسسة واحدة لمدة 3 أشهر
 - `docs/INDEX.md` فهرس DOC-07 حتى DOC-16
 
@@ -104,7 +104,7 @@ source .venv/bin/activate   # أو .\.venv\Scripts\Activate.ps1
 pytest -q
 ```
 
-النتيجة الحالية للمجموعة كلها: **34 passed, 0 failed**.
+النتيجة على SQLite: **34 passed**. نفس المجموعة على PostgreSQL 17 داخل مخطط `hcore` بدور غير superuser: `sh hcore/deploy/verify_schema_local.sh` (يحتاج Docker). لا تشغّلها على Supabase.
 
 اختبارات عزل قاعدة البيانات المعتمدة (52 اختباراً) تحتاج PostgreSQL محلي فارغ. لا تشغّلها على Supabase:
 
@@ -124,6 +124,6 @@ npm run build
 
 ## ملاحظات قصيرة
 
-- قاعدة Django على اللابتوب (SQLite افتراضياً) ليست مخطط Supabase ذي RLS. الملفات في `database/` هي مصدر الحقيقة لذلك المخطط، وتُربط لاحقاً بعد القرارين P-01 و P-03.
+- قاعدة اللابتوب تبقى SQLite. على Supabase، Django يهاجر جداوله داخل مخطط `hcore` فقط عبر الدور `hcore_app`. لا تُشغَّل ملفات `database/*.sql` على مشروع `hts-portal`. `HCORE_DB_ROLE` يبقى فارغاً.
 - لا تضع مفاتيح أو كلمات مرور في الملفات المرفوعة إلى Git. القوالب فقط في `.env.example`.
 - نشر GitHub Pages من فرع `Root` سيعرض ملفات `hcore/` كملفات مصدر على النطاق العام. لا أسرار داخلها. فصل المستودع (P-05) هو المعالجة المقترحة.

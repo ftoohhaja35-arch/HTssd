@@ -1,13 +1,15 @@
 """File metadata plus a storage adapter.
 
-Local disk is the laptop default. Supabase Storage is selected with
-STORAGE_PROVIDER=supabase and is refused until that project exists (P-01).
+Local disk is the laptop default. Render's free disk is ephemeral, so production
+uploads should use STORAGE_PROVIDER=supabase (S3-compatible Supabase Storage).
 Every object key starts with ``<tenant_id>/``.
 """
 
 from __future__ import annotations
 
 import hashlib
+import io
+import logging
 import uuid
 from pathlib import Path
 
@@ -20,6 +22,8 @@ from apps.core.models import StoredFile
 from apps.core.services.audit import record
 from apps.core.services.tenants import current_subscription
 from shared.errors import HcoreError
+
+logger = logging.getLogger("hcore.storage")
 
 MIME_EXT = {
     "application/pdf": "pdf",
@@ -51,6 +55,15 @@ def _signature_ok(mime: str, content: bytes) -> bool:
     return False
 
 
+def validate_storage_key(relative: str) -> str:
+    if not isinstance(relative, str) or not relative or relative.startswith(("/", "\\")) or "\\" in relative:
+        raise HcoreError("VALIDATION", "validation", 400, field="storage_path")
+    parts = Path(relative).parts
+    if not parts or any(part in {"", ".", ".."} or "/" in part or "\\" in part for part in parts):
+        raise HcoreError("VALIDATION", "validation", 400, field="storage_path")
+    return relative
+
+
 class LocalStorage:
     def save(self, relative: str, content: bytes) -> None:
         path = self.path_for(relative)
@@ -66,6 +79,7 @@ class LocalStorage:
             path.unlink()
 
     def path_for(self, relative: str) -> Path:
+        relative = validate_storage_key(relative)
         root = Path(settings.MEDIA_ROOT).resolve()
         target = (root / relative).resolve()
         if root != target and root not in target.parents:
@@ -74,14 +88,67 @@ class LocalStorage:
 
 
 class SupabaseStorage:
+    """S3-compatible Supabase Storage. Credentials stay on the server.
+
+    A Supabase S3 access key can reach every bucket in the project. This class
+    only reads and writes the configured bucket, and only keys that pass
+    validate_storage_key. It does not create buckets and it does not list other buckets.
+    """
+
+    def __init__(self):
+        missing = [
+            name
+            for name, value in (
+                ("SUPABASE_S3_ENDPOINT", settings.SUPABASE_S3_ENDPOINT),
+                ("SUPABASE_S3_REGION", settings.SUPABASE_S3_REGION),
+                ("SUPABASE_S3_ACCESS_KEY_ID", settings.SUPABASE_S3_ACCESS_KEY_ID),
+                ("SUPABASE_S3_SECRET_ACCESS_KEY", settings.SUPABASE_S3_SECRET_ACCESS_KEY),
+                ("SUPABASE_S3_BUCKET", settings.SUPABASE_S3_BUCKET),
+            )
+            if not value
+        ]
+        if missing:
+            raise HcoreError("VALIDATION", "validation", 400, field="storage")
+        try:
+            import boto3
+            from botocore.config import Config
+        except ImportError as exc:
+            logger.error("boto3 is not installed; Supabase Storage is unavailable")
+            raise HcoreError("VALIDATION", "validation", 400, field="storage") from exc
+        self.bucket = settings.SUPABASE_S3_BUCKET
+        self.client = boto3.client(
+            "s3",
+            endpoint_url=settings.SUPABASE_S3_ENDPOINT,
+            region_name=settings.SUPABASE_S3_REGION,
+            aws_access_key_id=settings.SUPABASE_S3_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.SUPABASE_S3_SECRET_ACCESS_KEY,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+
     def save(self, relative: str, content: bytes) -> None:
-        raise HcoreError("VALIDATION", "validation", 400, field="storage")
+        key = validate_storage_key(relative)
+        try:
+            self.client.put_object(Bucket=self.bucket, Key=key, Body=content)
+        except Exception as exc:
+            logger.exception("Supabase Storage save failed")
+            raise HcoreError("VALIDATION", "validation", 400, field="storage") from exc
 
     def open(self, relative: str):
-        raise HcoreError("VALIDATION", "validation", 400, field="storage")
+        key = validate_storage_key(relative)
+        try:
+            obj = self.client.get_object(Bucket=self.bucket, Key=key)
+            return io.BytesIO(obj["Body"].read())
+        except Exception as exc:
+            logger.exception("Supabase Storage read failed")
+            raise HcoreError("VALIDATION", "validation", 400, field="storage") from exc
 
     def delete(self, relative: str) -> None:
-        raise HcoreError("VALIDATION", "validation", 400, field="storage")
+        key = validate_storage_key(relative)
+        try:
+            self.client.delete_object(Bucket=self.bucket, Key=key)
+        except Exception as exc:
+            logger.exception("Supabase Storage delete failed")
+            raise HcoreError("VALIDATION", "validation", 400, field="storage") from exc
 
 
 def get_storage():
@@ -120,11 +187,13 @@ def store_upload(*, tenant, actor_id, upload, category: str = "general") -> Stor
     file_id = uuid.uuid4()
     relative = f"{tenant.id}/{category}/{file_id}.{MIME_EXT[mime]}"
     digest = hashlib.sha256(content).hexdigest()
-    get_storage().save(relative, content)
+    storage = get_storage()
+    storage.save(relative, content)
+    bucket = settings.SUPABASE_S3_BUCKET if getattr(settings, "STORAGE_PROVIDER", "local") == "supabase" else "hcore-files"
     stored = StoredFile.objects.unscoped().create(
         id=file_id,
         tenant=tenant,
-        bucket="hcore-files",
+        bucket=bucket,
         storage_path=relative,
         original_name=_safe_name(getattr(upload, "name", "file")),
         mime_type=mime,

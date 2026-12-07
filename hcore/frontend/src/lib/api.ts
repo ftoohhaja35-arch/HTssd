@@ -6,7 +6,8 @@ const TENANT = "hcore.tenant";
 export type Session = { access: string; refresh: string };
 
 export function apiBase(): string {
-  return process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  const raw = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+  return raw.replace(/\/+$/, "");
 }
 
 export function authProvider(): "local" | "supabase" {

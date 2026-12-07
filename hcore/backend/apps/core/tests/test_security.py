@@ -5,7 +5,7 @@ import pytest
 from django.conf import settings
 
 from apps.core.models import UserAccount
-from apps.core.services.files import LocalStorage
+from apps.core.services.files import LocalStorage, validate_storage_key
 from apps.core.tests.conftest import PASSWORD, add_member, as_tenant, login
 from shared.errors import HcoreError
 
@@ -80,6 +80,10 @@ def test_file_storage_rejects_path_escape(settings, tmp_path):
     storage = LocalStorage()
     with pytest.raises(HcoreError):
         storage.path_for("../../etc/passwd")
+    for key in ("../../etc/passwd", "/etc/passwd", "a/../../b", "..", "a\\b"):
+        with pytest.raises(HcoreError):
+            validate_storage_key(key)
+    assert validate_storage_key("tenant/general/file.pdf") == "tenant/general/file.pdf"
 
 
 @pytest.mark.django_db

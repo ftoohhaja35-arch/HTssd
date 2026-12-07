@@ -32,3 +32,4 @@ class Command(BaseCommand):
             account.save(update_fields=["password"])
         PlatformAdmin.objects.get_or_create(user=account)
         self.stdout.write(self.style.SUCCESS(f"Platform admin ready for {email}"))
+        self.stdout.write("The password was read from the environment and was not written to disk.")
