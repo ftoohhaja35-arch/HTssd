@@ -20,6 +20,31 @@ export function Field({
 export const inputClass =
   "h-11 w-full rounded-md border border-line bg-white px-3 text-base text-ink";
 
+export function BrandMark({ onDark = false }: { onDark?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold tracking-wide ${onDark ? "bg-white/10 text-white ring-1 ring-white/30" : "bg-navy text-white"}`}
+        aria-hidden="true"
+      >
+        HTS
+      </span>
+      <span className="leading-none">
+        <span className={`block text-sm font-semibold tracking-wide ${onDark ? "text-white" : "text-navy"}`}>H-CORE</span>
+        <span className={`mt-1 block text-[10px] font-medium ${onDark ? "text-white/80" : "text-muted"}`}>HTS</span>
+      </span>
+    </span>
+  );
+}
+
+export function Num({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <bdi dir="ltr" className={`num ${className}`}>
+      {children}
+    </bdi>
+  );
+}
+
 export function Button({
   children,
   type = "button",
@@ -36,8 +61,8 @@ export function Button({
   block?: boolean;
 }) {
   const tones = {
-    primary: "bg-teal text-white",
-    ghost: "bg-white text-navy border border-line",
+    primary: "bg-teal text-white shadow-sm",
+    ghost: "bg-white/90 text-navy border border-line",
     danger: "bg-white text-danger border border-danger",
   };
   return (
@@ -53,7 +78,11 @@ export function Button({
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white p-4 ${className}`}>{children}</section>;
+  return (
+    <section className={`rounded-2xl border border-line/90 bg-white p-4 shadow-[0_10px_30px_rgba(15,23,42,0.05)] ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function ErrorNote({ message }: { message: string }) {

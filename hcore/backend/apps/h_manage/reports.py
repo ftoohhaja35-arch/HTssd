@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import re
 from decimal import Decimal
+from pathlib import Path
 
 import arabic_reshaper
 from bidi.algorithm import get_display
@@ -15,20 +17,86 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 
 from apps.core.services.audit import record
-from apps.h_manage.models import Activity, BudgetLine, Expense, Project, ProjectBeneficiary
+from apps.h_manage.models import Activity, BudgetLine, Beneficiary, Expense, Project, ProjectBeneficiary
 from apps.h_manage.services import _owned
-from pathlib import Path
 
 FONT_DIR = Path(__file__).resolve().parents[2] / "assets" / "fonts"
+pdfmetrics.registerFont(TTFont("NotoSans", str(FONT_DIR / "NotoSans-Regular.ttf")))
+pdfmetrics.registerFont(TTFont("NotoSans-Bold", str(FONT_DIR / "NotoSans-Bold.ttf")))
 pdfmetrics.registerFont(TTFont("NotoArabic", str(FONT_DIR / "NotoSansArabic-Regular.ttf")))
 pdfmetrics.registerFont(TTFont("NotoArabic-Bold", str(FONT_DIR / "NotoSansArabic-Bold.ttf")))
 
+# Noto Sans Arabic has no Latin letters. Noto Sans has no Arabic. Each run
+# uses the face that actually contains its glyphs. Shaping stays on the
+# Arabic run so RTL order is unchanged.
+_ARABIC_CHAR = re.compile(r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]")
+_LATIN_WIDTHS = pdfmetrics.getFont("NotoSans").face.charWidths
+_LATIN_SUBSTITUTES = {"\u2192": "->"}
 
-def _shape(text: str) -> str:
+
+def _is_arabic_char(ch: str) -> bool:
+    return bool(_ARABIC_CHAR.match(ch))
+
+
+def _latin_covers(ch: str) -> bool:
+    return _LATIN_WIDTHS.get(ord(ch), 0) not in (None, 0)
+
+
+def _prepare(text: str) -> str:
+    """Visual order, with Arabic letters shaped and Latin left as Unicode."""
     text = text or ""
-    if any("\u0600" <= ch <= "\u06FF" for ch in text):
-        return get_display(arabic_reshaper.reshape(text))
-    return text
+    if not any(_is_arabic_char(ch) for ch in text):
+        return "".join(_LATIN_SUBSTITUTES.get(ch, ch) if not _latin_covers(ch) else ch for ch in text)
+    safe = []
+    for ch in text:
+        if _is_arabic_char(ch) or _latin_covers(ch):
+            safe.append(ch)
+        else:
+            safe.append(_LATIN_SUBSTITUTES.get(ch, ""))
+    return get_display(arabic_reshaper.reshape("".join(safe)))
+
+
+def _runs(text: str) -> list[tuple[str, bool]]:
+    visual = _prepare(text)
+    runs: list[tuple[str, bool]] = []
+    buffer: list[str] = []
+    arabic: bool | None = None
+    for ch in visual:
+        flag = _is_arabic_char(ch)
+        if arabic is None or flag == arabic:
+            buffer.append(ch)
+            arabic = flag
+            continue
+        runs.append(("".join(buffer), bool(arabic)))
+        buffer = [ch]
+        arabic = flag
+    if buffer:
+        runs.append(("".join(buffer), bool(arabic)))
+    return runs
+
+
+def _face(bold: bool, arabic: bool) -> str:
+    if arabic:
+        return "NotoArabic-Bold" if bold else "NotoArabic"
+    return "NotoSans-Bold" if bold else "NotoSans"
+
+
+def draw_text(pdf, text: str, x: float, y: float, size: float, *, bold: bool = False, align: str = "left", right: float | None = None) -> None:
+    """Draw one line, switching font per script so Latin, digits, and Arabic all show."""
+    runs = _runs(text)
+    if not runs:
+        return
+    widths = []
+    total = 0.0
+    for chunk, is_arabic in runs:
+        width = pdf.stringWidth(chunk, _face(bold, is_arabic), size)
+        widths.append(width)
+        total += width
+    cursor = (right - total) if align == "right" else x
+    for (chunk, is_arabic), width in zip(runs, widths):
+        pdf.setFont(_face(bold, is_arabic), size)
+        pdf.drawString(cursor, y, chunk)
+        cursor += width
 
 
 def donor_report_pdf(*, tenant, actor_id, project_id) -> bytes:
@@ -51,22 +119,17 @@ def donor_report_pdf(*, tenant, actor_id, project_id) -> bytes:
     pdf.setFillColorRGB(0.043, 0.122, 0.227)
     pdf.rect(0, height - 36, width, 36, fill=1, stroke=0)
     pdf.setFillColorRGB(1, 1, 1)
-    pdf.setFont("NotoArabic-Bold", 14)
-    pdf.drawString(40, height - 24, "H-CORE")
+    draw_text(pdf, "H-CORE", 40, height - 24, 14, bold=True)
     pdf.setFillColorRGB(0.043, 0.122, 0.227)
     y = height - 64
-    pdf.setFont("NotoArabic-Bold", 16)
-    pdf.drawRightString(width - 40, y, _shape(project.name))
+    draw_text(pdf, project.name, 40, y, 16, bold=True, align="right", right=width - 40)
     y -= 22
-    pdf.setFont("NotoArabic", 11)
-    pdf.drawString(40, y, f"{project.code}  ·  {project.status}")
+    draw_text(pdf, f"{project.code}  ·  {project.status}", 40, y, 11)
     y -= 18
-    pdf.drawString(40, y, f"{project.start_date or '—'} → {project.end_date or '—'}")
+    draw_text(pdf, f"{project.start_date or '—'} -> {project.end_date or '—'}", 40, y, 11)
     y -= 28
-    pdf.setFont("NotoArabic-Bold", 12)
-    pdf.drawString(40, y, _shape("الإنجاز والمستفيدون والصرف"))
+    draw_text(pdf, "الإنجاز والمستفيدون والصرف", 40, y, 12, bold=True)
     y -= 18
-    pdf.setFont("NotoArabic", 11)
     done = sum(1 for row in activities if row.status == "completed")
     delayed = sum(1 for row in activities if row.status == "delayed")
     lines = [
@@ -76,24 +139,21 @@ def donor_report_pdf(*, tenant, actor_id, project_id) -> bytes:
         f"Remaining: {budgeted - spent}",
     ]
     for line in lines:
-        pdf.drawString(40, y, line)
+        draw_text(pdf, line, 40, y, 11)
         y -= 16
     y -= 10
-    pdf.setFont("NotoArabic-Bold", 12)
-    pdf.drawString(40, y, "Activities")
+    draw_text(pdf, "Activities", 40, y, 12, bold=True)
     y -= 16
-    pdf.setFont("NotoArabic", 10)
     for row in activities:
         if y < 72:
             pdf.showPage()
             y = height - 48
-            pdf.setFont("NotoArabic", 10)
-        pdf.drawString(40, y, f"{row.code}  {row.progress_pct}%  {row.status}")
-        pdf.drawRightString(width - 40, y, _shape(row.title)[:80])
+            pdf.setFillColorRGB(0.043, 0.122, 0.227)
+        draw_text(pdf, f"{row.code}  {row.progress_pct}%  {row.status}", 40, y, 10)
+        draw_text(pdf, (row.title or "")[:80], 40, y, 10, align="right", right=width - 40)
         y -= 14
     pdf.setFillColorRGB(0.39, 0.45, 0.55)
-    pdf.setFont("NotoArabic", 9)
-    pdf.drawString(40, 32, "Powered by HTS · H-CORE")
+    draw_text(pdf, "Powered by HTS · H-CORE", 40, 32, 9)
     pdf.save()
     record(
         tenant_id=tenant.id,
@@ -121,40 +181,39 @@ def emergency_report_pdf(*, tenant, actor_id) -> bytes:
     pdf.setFillColorRGB(0.043, 0.122, 0.227)
     pdf.rect(0, height - 36, width, 36, fill=1, stroke=0)
     pdf.setFillColorRGB(1, 1, 1)
-    pdf.setFont("NotoArabic-Bold", 14)
-    pdf.drawString(40, height - 24, "H-CORE")
+    draw_text(pdf, "H-CORE", 40, height - 24, 14, bold=True)
     pdf.setFillColorRGB(0.043, 0.122, 0.227)
     y = height - 64
-    pdf.setFont("NotoArabic-Bold", 14)
-    pdf.drawString(40, y, "Emergency snapshot — human review required")
+    draw_text(pdf, "Emergency snapshot — human review required", 40, y, 14, bold=True)
     y -= 18
-    pdf.setFont("NotoArabic", 10)
-    pdf.drawString(40, y, "This file is not an automatic decision. No fixed delivery time is promised.")
+    draw_text(pdf, "This file is not an automatic decision. No fixed delivery time is promised.", 40, y, 10)
     y -= 16
-    pdf.drawString(40, y, f"Generated: {timezone_now()}")
+    draw_text(pdf, f"Generated: {timezone_now()}", 40, y, 10)
     y -= 22
-    pdf.setFont("NotoArabic", 11)
-    pdf.drawString(40, y, f"Active projects: {len(projects)}    Delayed activities: {delayed}    Beneficiaries enrolled (count only): {enrolled}")
+    draw_text(
+        pdf,
+        f"Active projects: {len(projects)}    Delayed activities: {delayed}    Beneficiaries enrolled (count only): {enrolled}",
+        40,
+        y,
+        11,
+    )
     y -= 22
-    pdf.setFont("NotoArabic-Bold", 12)
-    pdf.drawString(40, y, "Active projects")
+    draw_text(pdf, "Active projects", 40, y, 12, bold=True)
     y -= 16
-    pdf.setFont("NotoArabic", 10)
     if not projects:
-        pdf.drawString(40, y, "None")
+        draw_text(pdf, "None", 40, y, 10)
         y -= 14
     for project in projects:
         if y < 72:
             pdf.showPage()
             y = height - 48
-            pdf.setFont("NotoArabic", 10)
+            pdf.setFillColorRGB(0.043, 0.122, 0.227)
         late = open_late.filter(project=project, planned_end__lt=timezone_today()).count()
-        pdf.drawString(40, y, f"{project.code}  {project.status}  past-plan activities: {late}")
-        pdf.drawRightString(width - 40, y, _shape(project.name)[:70])
+        draw_text(pdf, f"{project.code}  {project.status}  past-plan activities: {late}", 40, y, 10)
+        draw_text(pdf, (project.name or "")[:70], 40, y, 10, align="right", right=width - 40)
         y -= 14
-    pdf.setFont("NotoArabic", 9)
     pdf.setFillColorRGB(0.39, 0.45, 0.55)
-    pdf.drawString(40, 32, "Powered by HTS · H-CORE")
+    draw_text(pdf, "Powered by HTS · H-CORE", 40, 32, 9)
     pdf.save()
     record(
         tenant_id=tenant.id,

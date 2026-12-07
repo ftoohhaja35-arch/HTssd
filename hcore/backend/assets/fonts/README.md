@@ -1,5 +1,9 @@
-Noto Sans Arabic (Regular and Bold) is included so donor-report PDFs render Arabic on a laptop that has no extra fonts installed.
+PDF fonts, bundled so a laptop with no extra fonts still renders reports.
 
-Copyright 2015 Google Inc.
-Licensed under the SIL Open Font License, Version 1.1.
+- `NotoSansArabic-Regular.ttf` and `NotoSansArabic-Bold.ttf` draw Arabic, including presentation forms used for shaping.
+- `NotoSans-Regular.ttf` and `NotoSans-Bold.ttf` draw Latin letters, Western digits, and punctuation. Noto Sans Arabic does not contain Latin letters, so a Latin run on that face is invisible.
+
+Copyright 2015 Google Inc. (Noto Sans Arabic).
+Copyright 2010-2020 Google Inc. and Google LLC (Noto Sans).
+Licensed under the SIL Open Font License, Version 1.1. See `OFL.txt`.
 https://openfontlicense.org

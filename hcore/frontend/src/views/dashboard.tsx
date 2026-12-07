@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 
 import { useTenant } from "@/components/Shell";
-import { Card } from "@/components/ui";
+import { Card, Num } from "@/components/ui";
 import { api } from "@/lib/api";
+import { formatCount, formatMoney } from "@/lib/format";
 import { t, type Locale } from "@/lib/i18n";
 
 type Dash = {
@@ -39,10 +40,10 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
   if (error) return <p className="text-danger">{error}</p>;
   if (!data) return <p className="text-muted">{t(locale, "loading")}</p>;
   const cards = [
-    [t(locale, "projects"), String(data.active_projects)],
-    [t(locale, "delayed"), data.delayed_activities == null ? "—" : String(data.delayed_activities)],
-    [t(locale, "beneficiaries"), data.beneficiaries == null ? "—" : String(data.beneficiaries)],
-    [t(locale, "spent"), data.spent_approved == null ? "—" : `${data.spent_approved} / ${data.budgeted ?? "0"}`],
+    [t(locale, "projects"), formatCount(data.active_projects, locale)],
+    [t(locale, "delayed"), data.delayed_activities == null ? "—" : formatCount(data.delayed_activities, locale)],
+    [t(locale, "beneficiaries"), data.beneficiaries == null ? "—" : formatCount(data.beneficiaries, locale)],
+    [t(locale, "spent"), data.spent_approved == null ? "—" : `${formatMoney(data.spent_approved, locale)} / ${formatMoney(data.budgeted ?? "0", locale)}`],
   ];
   return (
     <div className="space-y-4">
@@ -51,7 +52,7 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
         {cards.map(([label, value]) => (
           <Card key={label}>
             <p className="text-xs text-muted">{label}</p>
-            <p className="mt-1 text-xl font-semibold text-navy">{value}</p>
+            <p className="mt-1 text-xl font-semibold text-navy"><Num>{value}</Num></p>
           </Card>
         ))}
       </div>
@@ -76,7 +77,7 @@ export function DashboardScreen({ locale }: { locale: Locale }) {
             {data.activities_needing_attention.map((row) => (
               <li key={row.id} className="flex justify-between gap-2 text-warn">
                 <span><bdi>{row.project_code}</bdi> · {row.title}</span>
-                <span>{row.planned_end}</span>
+                <Num className="shrink-0">{row.planned_end}</Num>
               </li>
             ))}
           </ul>

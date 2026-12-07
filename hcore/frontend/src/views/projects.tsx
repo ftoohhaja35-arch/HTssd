@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useTenant } from "@/components/Shell";
-import { Button, Card, ErrorNote, Field, inputClass } from "@/components/ui";
+import { Button, Card, ErrorNote, Field, inputClass, Num } from "@/components/ui";
 import { api } from "@/lib/api";
 import { t, type Locale } from "@/lib/i18n";
 
@@ -60,7 +60,7 @@ export function ProjectsScreen({ locale }: { locale: Locale }) {
           <Card className="flex items-center justify-between gap-3">
             <div>
               <p className="font-semibold"><bdi>{row.code}</bdi> · {row.name}</p>
-              <p className="text-xs text-muted">{row.start_date || "—"} → {row.end_date || "—"}</p>
+              <p className="text-xs text-muted"><Num>{row.start_date || "—"} → {row.end_date || "—"}</Num></p>
             </div>
             <span className="text-sm text-teal">{row.status}</span>
           </Card>
