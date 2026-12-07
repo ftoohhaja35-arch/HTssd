@@ -11,7 +11,8 @@ COPY requirements.txt requirements-prod.txt ./
 RUN pip install --no-cache-dir -r requirements-prod.txt
 
 COPY . .
-RUN mkdir -p /app/media
+RUN mkdir -p /app/media /app/staticfiles
 
 EXPOSE 8000
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2"]
+# PORT is injected by the host. The script migrates schema hcore, then binds 0.0.0.0.
+CMD ["sh", "scripts/start_api.sh"]

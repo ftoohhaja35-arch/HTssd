@@ -1,5 +1,7 @@
 # H-CORE database files
 
+**Do not run these files on Supabase project hts-portal.** The approved deploy puts Django's tables in schema `hcore` by running `manage.py migrate` as role `hcore_app`. These SQL files create a different shape in that same schema and would collide with it. The shim must never run on Supabase.
+
 These four SQL files are the approved HTS-DOC-04 schema. They were copied unchanged.
 
 | File | Role |
@@ -18,4 +20,4 @@ DATABASE_URL="postgresql://localhost/hcore_sql_test" bash scripts/run_sql_isolat
 
 The script refuses a `supabase.co` host.
 
-The Django app in `backend/` does **not** apply these files. Its own migrations create the Core Platform tables for a laptop (SQLite or plain PostgreSQL) without RLS. Connecting Django to this SQL schema is pending decisions P-01 and P-03. Do not point both at the same database.
+The Django app in `backend/` does **not** apply these files. `manage.py migrate` creates Django's tables in schema `hcore`. That is the approved path for project hts-portal. Do not point these SQL files and Django at the same schema.

@@ -1,10 +1,9 @@
 """Core Platform models.
 
-These tables are the laptop application schema (Django-managed, SQLite or
-PostgreSQL). The approved Supabase schema — composite foreign keys, FORCE RLS,
-append-only audit triggers — is the SQL in ``hcore/database/`` and remains the
-source of truth when P-01/P-03 are executed. Field names and rules follow that
-design. H-Manage tables are intentionally not modeled here.
+These Django models are the application schema: SQLite on a laptop, and schema
+hcore on PostgreSQL. Do not apply ``hcore/database/*.sql`` to project hts-portal.
+That SQL is a different RLS design and would collide with these tables inside
+schema hcore. Field names follow that design. H-Manage tables live in apps.h_manage.
 """
 
 from __future__ import annotations
